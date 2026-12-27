@@ -31,12 +31,14 @@ internal fun prepareStoredAudio(
     metadata: AudioExportMetadata,
     exportAac: (File, File, AudioExportMetadata) -> Boolean = ::exportAacM4a,
     export: (File, File, AudioExportMetadata) -> Boolean = ::exportWebmOpus,
+    exportFlac: (File, File, AudioExportMetadata) -> Boolean = ::writeFlacTags,
 ): Pair<File, String?> {
     if (!publicStorage) return source to mimeType
     val (extension, storedMimeType, exporter) =
         when (mimeType?.substringBefore(';')?.trim()?.lowercase()) {
             "audio/webm" -> Triple("opus", "audio/ogg", export)
             "audio/mp4", "audio/x-m4a", "audio/aac", "audio/mp4a-latm" -> Triple("m4a", "audio/mp4", exportAac)
+            "audio/flac", "audio/x-flac" -> Triple("flac", "audio/flac", exportFlac)
             else -> return source to mimeType
         }
     val target = File(source.parentFile, "${source.nameWithoutExtension}.$extension.tmp")

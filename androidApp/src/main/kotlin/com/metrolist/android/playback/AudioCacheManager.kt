@@ -28,6 +28,7 @@ import com.metrolist.shared.db.MusicDatabase
 import com.metrolist.shared.db.entities.CachedAudioEntity
 import com.metrolist.shared.db.entities.KIND_CACHE
 import com.metrolist.shared.db.entities.KIND_DOWNLOAD
+import com.metrolist.shared.db.entities.LyricsEntity
 import com.metrolist.shared.db.upsertHistorySong
 import com.metrolist.shared.db.withDatabaseTransaction
 import com.metrolist.shared.generated.resources.Res
@@ -48,6 +49,8 @@ import com.metrolist.shared.playback.ffmpeg.SabrInputStream
 import com.metrolist.shared.playback.findPlaybackHttpStatusCode
 import com.metrolist.shared.playback.hasIntactAudioContainer
 import com.metrolist.shared.playback.playbackAudioQuality
+import com.metrolist.shared.repository.LyricsRepository
+import com.metrolist.shared.repository.prefetchDownloadLyrics
 import com.metrolist.shared.settings.Settings
 import com.metrolist.shared.state.GlobalYouTube
 import com.metrolist.shared.state.GlobalYouTubeRepository
@@ -80,6 +83,7 @@ import okhttp3.OkHttpClient
 import okhttp3.Request
 import okhttp3.Response
 import org.jetbrains.compose.resources.getString
+import org.koin.mp.KoinPlatform
 import timber.log.Timber
 import java.io.File
 import java.io.FileNotFoundException
@@ -1202,7 +1206,12 @@ class AudioCacheManager(
         val tempName = "$safeId-${temporaryAudioIds.incrementAndGet()}"
         val tempFile = File(tempDir, "$tempName.tmp")
         val temporaryFiles =
-            listOf(tempFile, File(tempDir, "$tempName.opus.tmp"), File(tempDir, "$tempName.m4a.tmp")).map { it.canonicalFile }
+            listOf(
+                tempFile,
+                File(tempDir, "$tempName.opus.tmp"),
+                File(tempDir, "$tempName.m4a.tmp"),
+                File(tempDir, "$tempName.flac.tmp"),
+            ).map { it.canonicalFile }
         synchronized(activeAudioFiles) { activeAudioFiles.addAll(temporaryFiles) }
 
         try {
@@ -1274,17 +1283,18 @@ class AudioCacheManager(
                     throw DownloadTransferException(e)
                 }
 
+            val embedTags = isShared(kind) || isCustom(kind) || (kind == KIND_DOWNLOAD && mimeType?.contains("flac", ignoreCase = true) == true)
             val (sourceFile, storedMimeType) =
                 prepareStoredAudio(
                     tempFile,
                     mimeType,
-                    publicStorage = isShared(kind) || isCustom(kind),
+                    publicStorage = embedTags,
                     metadata =
                         AudioExportMetadata(
                             song.title,
                             song.artists.joinToString(", ") { it.name },
                             song.album?.name,
-                            artwork = if (isShared(kind) || isCustom(kind)) downloadedArtwork.exportArtwork(song.thumbnail) else null,
+                            artwork = if (embedTags) downloadedArtwork.exportArtwork(song.thumbnail) else null,
                         ),
                 )
 
@@ -1364,6 +1374,9 @@ class AudioCacheManager(
             scanIfShared(storedPath, storedMimeType, kind, song)
             if (kind == KIND_DOWNLOAD) {
                 downloadedArtwork.retain(song.thumbnail)
+                if (storedMimeType?.contains("flac", ignoreCase = true) == true && !isContentUri(storedPath)) {
+                    exportSyncedLyricsSidecar(song, storedPath)
+                }
             } else if (Settings.shared.maxImageCacheSize > 0) {
                 song.thumbnail?.let { url ->
                     context.imageLoader.execute(
@@ -2001,6 +2014,35 @@ class AudioCacheManager(
         }
     }
 
+    private suspend fun exportSyncedLyricsSidecar(
+        song: SongItem,
+        audioFilePath: String,
+    ) {
+        try {
+            val existing = database.dao().cachedLyrics(song.id)
+            val lyricsText =
+                existing?.userLyrics?.takeIf(String::isNotBlank)
+                    ?: existing?.lyrics?.takeIf { it.isNotBlank() && it != LyricsEntity.LYRICS_NOT_FOUND }
+                    ?: KoinPlatform
+                        .getKoinOrNull()
+                        ?.getOrNull<LyricsRepository>()
+                        ?.runCatching {
+                            prefetchDownloadLyrics(song, Settings.shared.lyricsFetchProviders)
+                            database.dao().cachedLyrics(song.id)?.lyrics
+                        }?.getOrNull()
+            val validLyrics =
+                lyricsText?.takeIf { it.isNotBlank() && it != LyricsEntity.LYRICS_NOT_FOUND }
+                    ?: return
+            val audioFile = File(audioFilePath)
+            val lrcFile = File(audioFile.parentFile ?: return, "${audioFile.nameWithoutExtension}.lrc")
+            lrcFile.writeText(validLyrics, Charsets.UTF_8)
+        } catch (cancelled: CancellationException) {
+            throw cancelled
+        } catch (error: Exception) {
+            Timber.tag(TAG).d(error, "Skipping .lrc sidecar export for songId=%s", song.id)
+        }
+    }
+
     private fun extensionForMimeType(mimeType: String?): String =
         when (mimeType?.lowercase()) {
             "audio/webm" -> ".webm"
@@ -2043,7 +2085,7 @@ class AudioCacheManager(
         private const val MAX_RANGE_ATTEMPTS = 3
         private const val PROGRESS_STEP_BYTES = 256 * 1024L
         private const val MIN_AUDIO_BYTES = 1024L
-        private const val MAX_AUDIO_BYTES = 512L * 1024 * 1024
+        private const val MAX_AUDIO_BYTES = 10L * 1024 * 1024 * 1024
         private const val MIN_FREE_SPACE_BYTES = 16L * 1024 * 1024
         private const val LEGACY_DOWNLOAD_DIRECTORY = "download"
         private const val LEGACY_PLAYER_DIRECTORY = "exoplayer"

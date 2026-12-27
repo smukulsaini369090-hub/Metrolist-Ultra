@@ -855,6 +855,7 @@ fun StorageSettingsScreen(
                                 updateSize = { it -> songCacheSize = it },
                                 applyLimit = {
                                     Settings.shared.maxSongCacheSize = newValue
+                                    Settings.shared.userCustomizedSongCacheSize = true
                                     maxSongCacheSize = newValue
                                     audioCacheManager.enforceCacheLimit()
                                     songCacheSize = audioCacheManager.getCacheSizeBytes()

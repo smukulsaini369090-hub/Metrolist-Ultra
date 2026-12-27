@@ -99,6 +99,7 @@ internal fun OnboardingScreen(
     var sendCrashReports by rememberSaveable { mutableStateOf(false) }
     var startingFresh by rememberSaveable { mutableStateOf(false) }
     var error by rememberSaveable { mutableStateOf<String?>(null) }
+    var showUltraSheet by rememberSaveable { mutableStateOf(false) }
     val scope = rememberCoroutineScope()
     val migrationInProgress by migration.operationInProgress.collectAsState()
     val migrationResult by migration.operationResult.collectAsState()
@@ -279,7 +280,11 @@ internal fun OnboardingScreen(
                     }
 
                     OnboardingPage.FINISH -> {
-                        onComplete(sendCrashReports, OnboardingDestination.HOME)
+                        if (!Settings.shared.ultraAutopilotConfigured) {
+                            showUltraSheet = true
+                        } else {
+                            onComplete(sendCrashReports, OnboardingDestination.HOME)
+                        }
                     }
                 }
             },
@@ -378,6 +383,14 @@ internal fun OnboardingScreen(
             onLogin = { onComplete(sendCrashReports, OnboardingDestination.LOGIN) },
             onRestore = { onComplete(sendCrashReports, OnboardingDestination.BACKUP_RESTORE) },
         )
+        if (showUltraSheet) {
+            UltraAudioBenefitSheet(
+                onFinished = {
+                    showUltraSheet = false
+                    onComplete(sendCrashReports, OnboardingDestination.HOME)
+                },
+            )
+        }
     }
 }
 

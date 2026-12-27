@@ -223,6 +223,7 @@ import com.metrolist.shared.ui.components.LocalPlayerAppColorScheme
 import com.metrolist.shared.ui.components.LocalPlayerArtworkPrefetchUrls
 import com.metrolist.shared.ui.components.LocalPlayerBackdropIsDark
 import com.metrolist.shared.ui.components.LocalPlayerControlBlendMode
+import com.metrolist.shared.ui.components.PlayerAudioTelemetryRow
 import com.metrolist.shared.ui.components.PlayerControlColors
 import com.metrolist.shared.ui.components.PlayerMenuAction
 import com.metrolist.shared.ui.components.PlayerPrimaryControls
@@ -3126,6 +3127,13 @@ fun PlayerScreen(
                                                                     },
                                                                 ),
                                                     )
+                                                    if (!compactLyrics && !canvasMinimalUi) {
+                                                        PlayerAudioTelemetryRow(
+                                                            resource = playbackResource,
+                                                            contentColor = textBackgroundColor,
+                                                            modifier = Modifier.padding(top = 2.dp),
+                                                        )
+                                                    }
                                                 }
                                             }
                                         }

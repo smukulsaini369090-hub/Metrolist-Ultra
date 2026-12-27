@@ -58,6 +58,7 @@ import com.metrolist.android.listentogether.AndroidListenTogetherManager
 import com.metrolist.android.locale.AppLocale
 import com.metrolist.android.onboarding.OnboardingDestination
 import com.metrolist.android.onboarding.OnboardingScreen
+import com.metrolist.android.onboarding.UltraAudioBenefitSheet
 import com.metrolist.android.playback.PlayerConnection
 import com.metrolist.android.playback.prefetchIncomingAudio
 import com.metrolist.android.playback.resolveIncomingPlaybackSong
@@ -343,6 +344,9 @@ class MainActivity : ComponentActivity() {
             ) {
                 val app = application as App
                 var onboardingComplete by remember { mutableStateOf(app.onboardingManager.isComplete) }
+                var showUpgradeUltraSheet by remember {
+                    mutableStateOf(app.onboardingManager.isComplete && !Settings.shared.ultraAutopilotConfigured)
+                }
                 Box(Modifier.fillMaxSize().onGloballyPositioned { startupPresentation.contentLaidOut = true }) {
                     if (onboardingComplete) {
                         MetrolistApp(
@@ -357,6 +361,11 @@ class MainActivity : ComponentActivity() {
                                 }
                             },
                         )
+                        if (showUpgradeUltraSheet) {
+                            MetrolistTheme {
+                                UltraAudioBenefitSheet(onFinished = { showUpgradeUltraSheet = false })
+                            }
+                        }
                     } else {
                         val tvDevice = remember { isAndroidTv() }
                         CompositionLocalProvider(LocalIsTv provides tvDevice) {

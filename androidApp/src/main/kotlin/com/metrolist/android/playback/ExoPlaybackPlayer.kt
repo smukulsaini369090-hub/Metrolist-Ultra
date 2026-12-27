@@ -60,6 +60,8 @@ import com.metrolist.innertubex.extraction.generateClientPlaybackNonce
 import com.metrolist.innertubex.extraction.strategy.PlaybackClientCatalog
 import com.metrolist.innertubex.sabr.ExperimentalSabrApi
 import com.metrolist.innertubex.sabr.findSabrProtocolException
+import com.metrolist.shared.audio.AudiophileAutopilot
+import com.metrolist.shared.audio.MirrorRegistrySyncer
 import com.metrolist.shared.deviceconnect.DcLocalPlaybackState
 import com.metrolist.shared.deviceconnect.DeviceConnectControllerClock
 import com.metrolist.shared.equalizer.AudioSpectrumMeter
@@ -150,6 +152,7 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.selects.select
 import kotlinx.coroutines.withContext
 import kotlinx.coroutines.withTimeoutOrNull
+import org.koin.mp.KoinPlatform
 import timber.log.Timber
 import java.io.File
 import java.io.IOException
@@ -438,6 +441,9 @@ class ExoPlaybackPlayer(
             .build()
     private val silenceSupport = mutableMapOf<ExoPlayer, SilenceSkippingSupport>()
     private val normalizationProcessors = WeakHashMap<ExoPlayer, NormalizationAudioProcessor>()
+    private val concertHallProcessors = WeakHashMap<ExoPlayer, ConcertHallAudioProcessor>()
+    private val crystalClarityProcessors = WeakHashMap<ExoPlayer, CrystalClarityAudioProcessor>()
+    private val bs2bProcessors = WeakHashMap<ExoPlayer, Bs2bCrossfeedAudioProcessor>()
     private val spliceProcessors = WeakHashMap<ExoPlayer, AutomixSpliceAudioProcessor>()
 
     override var mixingOrigin by mutableStateOf<String?>(null)
@@ -459,6 +465,21 @@ class ExoPlaybackPlayer(
     private val playerInstanceIds = WeakHashMap<Player, Long>()
     private val pendingVolumeLogs = mutableMapOf<Player, Job>()
     private val systemAudioEffects = SystemAudioEffects(this.context)
+    private val studioDspManager = StudioDspManager(this.context)
+    private val audioRouteMonitor =
+        AudioRouteMonitor(
+            context = this.context,
+            isCarConnected = { isAutomotive || carConnected.value },
+            onUsbDacDetached = {
+                val explicitSpeaker = preferredAudioDevice?.type == AudioDeviceInfo.TYPE_BUILTIN_SPEAKER
+                if (!explicitSpeaker && (exo.playWhenReady || nextStarted)) {
+                    Timber.tag(MUSIC_VIDEO_TAG).i("Auto-pausing playback after USB DAC disconnect")
+                    pause()
+                }
+            },
+        ) {
+            scope.launch { applyAudioPreferences() }
+        }
     private var sharedAudioSessionId = Util.generateAudioSessionId(this.context)
     private var exo = createPlayer()
     private val _playbackState = MutableStateFlow(exo.playbackState)
@@ -491,6 +512,18 @@ class ExoPlaybackPlayer(
         lateinit var splice: AutomixSpliceAudioProcessor
         val normalization =
             NormalizationAudioProcessor { if (splice.mixing) it.normalizationGain() else it.normalizationGain().coerceAtLeast(1f) }
+        val concertHall =
+            ConcertHallAudioProcessor().apply {
+                updateParams(AudiophileAutopilot.effectiveConcertHallParams())
+            }
+        val crystalClarity =
+            CrystalClarityAudioProcessor().apply {
+                updateParams(AudiophileAutopilot.effectiveCrystalClarityParams())
+            }
+        val bs2bCrossfeed =
+            Bs2bCrossfeedAudioProcessor().apply {
+                updateParams(AudiophileAutopilot.effectiveBs2bParams())
+            }
         splice = AutomixSpliceAudioProcessor(normalization).apply { mixing = isMixQueue() }
         lateinit var createdPlayer: ExoPlayer
         var routeObserved = false
@@ -499,6 +532,9 @@ class ExoPlaybackPlayer(
                 context,
                 normalization,
                 splice = splice,
+                concertHall = concertHall,
+                crystalClarity = crystalClarity,
+                bs2bCrossfeed = bs2bCrossfeed,
                 onAudioOutputEvent = { event, details ->
                     scope.launch {
                         recordPlaybackState(
@@ -545,6 +581,9 @@ class ExoPlaybackPlayer(
                         Player.REPEAT_MODE_OFF
                     }
                 normalizationProcessors[this] = normalization
+                concertHallProcessors[this] = concertHall
+                crystalClarityProcessors[this] = crystalClarity
+                bs2bProcessors[this] = bs2bCrossfeed
                 spliceProcessors[this] = splice
                 silenceSupport[this] = silence
                 silence.attach(this)
@@ -678,6 +717,9 @@ class ExoPlaybackPlayer(
     }
 
     private fun releasePlayer(player: ExoPlayer) {
+        concertHallProcessors.remove(player)
+        crystalClarityProcessors.remove(player)
+        bs2bProcessors.remove(player)
         spliceProcessors.remove(player)?.disarm()
         pendingVolumeLogs.remove(player)?.cancel()
         failedLoads.remove(player)
@@ -949,6 +991,10 @@ class ExoPlaybackPlayer(
 
     private fun createPlaybackListener(source: ExoPlayer): Player.Listener =
         object : Player.Listener {
+            override fun onAudioSessionIdChanged(audioSessionId: Int) {
+                if (source !== exo) return
+                studioDspManager.attachToSession(audioSessionId, currentResource?.sampleRate)
+            }
             override fun onPlayWhenReadyChanged(
                 playWhenReady: Boolean,
                 reason: Int,
@@ -1222,13 +1268,43 @@ class ExoPlaybackPlayer(
     init {
         scope.launch {
             startup.await()
+            audioRouteMonitor.start()
+            launch(Dispatchers.IO) {
+                if (Settings.shared.audiophileAutopilotEnabled) {
+                    runCatching {
+                        KoinPlatform.getKoinOrNull()?.getOrNull<MirrorRegistrySyncer>()?.syncIfStale()
+                    }.onFailure { error ->
+                        Timber.tag(MUSIC_VIDEO_TAG).d(error, "Silent mirror registry sync skipped")
+                    }
+                }
+            }
             snapshotFlow {
-                Triple(
-                    EqualizerProfiles.configuration,
-                    Triple(Settings.shared.skipSilence, Settings.shared.crossfadeEnabled, isMixQueue()),
-                    Settings.shared.audioNormalization to Settings.shared.loudnessLevel,
+                Pair(
+                    Triple(
+                        EqualizerProfiles.configuration,
+                        Settings.shared.equalizerEnabled,
+                        Settings.shared.audiophileAutopilotEnabled,
+                    ),
+                    Pair(
+                        Triple(Settings.shared.skipSilence, Settings.shared.crossfadeEnabled, isMixQueue()),
+                        Triple(
+                            Settings.shared.audioNormalization to Settings.shared.loudnessLevel,
+                            Settings.shared.pureDirectMode,
+                            Settings.shared.studioDspEnabled to Settings.shared.studioDspPreset,
+                        ),
+                    ),
                 )
             }.combine(AudioSpectrumMeter.hasConsumers) { _, _ -> Unit }
+                .collect {
+                    AudiophileAutopilot.refresh()
+                    applyAudioPreferences()
+                }
+        }
+        scope.launch {
+            startup.await()
+            AudiophileAutopilot.state
+                .map { Triple(it.decision, it.concertHallParams, it.isBitPerfectEligible) }
+                .distinctUntilChanged()
                 .collect { applyAudioPreferences() }
         }
         attachPlayerListeners(exo)
@@ -1236,7 +1312,10 @@ class ExoPlaybackPlayer(
             snapshotFlow { Settings.shared.playAlongsideOtherApps }
                 .combine(carConnected) { _, _ -> }
                 .drop(1)
-                .collect { exo.setAudioAttributes(playbackAudioAttributes, shouldHandleAudioFocus()) }
+                .collect {
+                    exo.setAudioAttributes(playbackAudioAttributes, shouldHandleAudioFocus())
+                    audioRouteMonitor.refreshNow()
+                }
         }
         scope.launch {
             ProcessLifecycleOwner
@@ -1552,7 +1631,35 @@ class ExoPlaybackPlayer(
             if (!holdGain || player !== exo) processor.refreshGain()
         }
         applyPlaybackGains()
+        AudiophileAutopilot.updateTrack(currentSongValue, currentResource)
+        syncConcertHallProcessors()
+        syncCrystalClarityProcessors()
+        syncBs2bProcessors()
+        updateOffloadPreferences(exo)
+        nextPlayer?.let(::updateOffloadPreferences)
+        studioDspManager.applyCurrentSettings(currentResource?.sampleRate)
         if (restart) exo.prepare()
+    }
+
+    private fun syncConcertHallProcessors() {
+        val hallParams = AudiophileAutopilot.effectiveConcertHallParams()
+        concertHallProcessors[exo]?.updateParams(hallParams)
+        nextPlayer?.let { concertHallProcessors[it]?.updateParams(hallParams) }
+        fadingOut?.player?.let { concertHallProcessors[it]?.updateParams(hallParams) }
+    }
+
+    private fun syncCrystalClarityProcessors() {
+        val clarityParams = AudiophileAutopilot.effectiveCrystalClarityParams()
+        crystalClarityProcessors[exo]?.updateParams(clarityParams)
+        nextPlayer?.let { crystalClarityProcessors[it]?.updateParams(clarityParams) }
+        fadingOut?.player?.let { crystalClarityProcessors[it]?.updateParams(clarityParams) }
+    }
+
+    private fun syncBs2bProcessors() {
+        val bs2bParams = AudiophileAutopilot.effectiveBs2bParams()
+        bs2bProcessors[exo]?.updateParams(bs2bParams)
+        nextPlayer?.let { bs2bProcessors[it]?.updateParams(bs2bParams) }
+        fadingOut?.player?.let { bs2bProcessors[it]?.updateParams(bs2bParams) }
     }
 
     override fun setAudioOutputEnabled(enabled: Boolean) {
@@ -1579,6 +1686,7 @@ class ExoPlaybackPlayer(
             if (_playbackSpeed.value == normalizedSpeed && _playbackPitch.value == normalizedPitch) return
             _playbackSpeed.value = normalizedSpeed
             _playbackPitch.value = normalizedPitch
+            AudiophileAutopilot.updatePlaybackParameters(normalizedSpeed, normalizedPitch)
             parameters = PlaybackParameters(normalizedSpeed, normalizedPitch)
             setPlaybackParameters(exo, parameters)
             nextPlayer?.let { setPlaybackParameters(it, parameters) }
@@ -1591,6 +1699,7 @@ class ExoPlaybackPlayer(
         synchronized(tempoPitchLock) {
             if (_playbackSpeed.value == normalizedSpeed) return
             _playbackSpeed.value = normalizedSpeed
+            AudiophileAutopilot.updatePlaybackParameters(normalizedSpeed, _playbackPitch.value)
             val parameters = PlaybackParameters(normalizedSpeed, _playbackPitch.value)
             setPlaybackParameters(exo, parameters)
             nextPlayer?.let { setPlaybackParameters(it, parameters) }
@@ -1603,6 +1712,7 @@ class ExoPlaybackPlayer(
         synchronized(tempoPitchLock) {
             if (_playbackPitch.value == normalizedPitch) return
             _playbackPitch.value = normalizedPitch
+            AudiophileAutopilot.updatePlaybackParameters(_playbackSpeed.value, normalizedPitch)
             val parameters = PlaybackParameters(_playbackSpeed.value, normalizedPitch)
             setPlaybackParameters(exo, parameters)
             nextPlayer?.let { setPlaybackParameters(it, parameters) }
@@ -1901,6 +2011,8 @@ class ExoPlaybackPlayer(
 
     override fun release() {
         a2dpMonitor.close()
+        audioRouteMonitor.stop()
+        studioDspManager.release()
         requestCounter++
         playbackTransitions.clear()
         // Invalidate both streams before release so neither retains a capture just to discard it.
@@ -2031,6 +2143,7 @@ class ExoPlaybackPlayer(
 
     private fun attachPlayerListeners(player: ExoPlayer) {
         systemAudioEffects.attach(player)
+        studioDspManager.attachToSession(player.audioSessionId)
         _playbackState.value = player.playbackState
         sleepingForOffloadState.value = player.isSleepingForOffload
         playbackListener = createPlaybackListener(player)
@@ -2513,6 +2626,11 @@ class ExoPlaybackPlayer(
                     meterActive = AudioSpectrumMeter.hasConsumers.value,
                     audioResourceAvailable = resource != null,
                     outputFailed = offloadFailed,
+                    pureDirectMode = AudiophileAutopilot.effectivePureDirect(),
+                    studioDspEnabled = AudiophileAutopilot.effectiveDspEnabled(),
+                    concertHallActive = AudiophileAutopilot.effectiveConcertHallParams().enabled,
+                    crystalClarityActive = AudiophileAutopilot.effectiveCrystalClarityParams().enabled,
+                    bs2bActive = AudiophileAutopilot.effectiveBs2bParams().enabled,
                 ).canOffload
         val requireGapless =
             nextPlaylistIndex != C.INDEX_UNSET &&
@@ -2586,6 +2704,7 @@ class ExoPlaybackPlayer(
             normalizationProcessors[tail.player]?.resource = tail.resource
             applyPlayerGain(tail.player, tail.resource, tail.gain)
         }
+        AudiophileAutopilot.updateTrack(currentSongValue, currentResource)
     }
 
     private fun applyPlayerGain(
@@ -2594,12 +2713,13 @@ class ExoPlaybackPlayer(
         gain: Float,
     ) {
         val tracker = silenceSupport[player]?.playoutTracker ?: return
+        val bypassNorm = spliceProcessors[player]?.mixing == true || AudiophileAutopilot.effectivePureDirect()
         player.volume =
             playbackOutputGain(
                 effectivePlaybackVolume(_volume.value, audioOutputEnabled),
                 sleepTimerGain,
                 if (tracker.fade == null) gain else 1f,
-                if (spliceProcessors[player]?.mixing == true) 1f else resource.normalizationGain().coerceAtMost(1f),
+                if (bypassNorm) 1f else resource.normalizationGain().coerceAtMost(1f),
             )
         if (player === exo || (player === nextPlayer && nextStarted)) tracker.waitingForStart = false
     }
@@ -2941,6 +3061,7 @@ class ExoPlaybackPlayer(
         }
         candidate.repeatMode = if (repeatOneEnabled) Player.REPEAT_MODE_ONE else Player.REPEAT_MODE_OFF
         sharedAudioSessionId = candidate.audioSessionId
+        studioDspManager.attachToSession(candidate.audioSessionId)
         if (!usesPlaylist) offloadSleepStallTracker.reset()
         val outgoingAudioSource = activeAudioSource
         // Snapshot the outgoing cache entry before the incoming track takes ownership; the tail keeps its source open.
@@ -3688,7 +3809,10 @@ class ExoPlaybackPlayer(
                             offloadSleepStallTracker.reset()
                             exo = candidate
                             candidate.repeatMode = if (repeatOneEnabled) Player.REPEAT_MODE_ONE else Player.REPEAT_MODE_OFF
-                            if (freshAudioSession) sharedAudioSessionId = candidate.audioSessionId
+                            if (freshAudioSession) {
+                                sharedAudioSessionId = candidate.audioSessionId
+                                studioDspManager.attachToSession(candidate.audioSessionId)
+                            }
                             currentResource = preparedResource
                             activeAudioSource = nextAudioSource
                             activeVideoSource = nextVideoSource

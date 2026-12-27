@@ -368,7 +368,7 @@ android {
     }
 
     defaultConfig {
-        applicationId = "com.metrolist.music"
+        applicationId = "com.custom.metrolist.ultra"
         minSdk = 24
         targetSdk = 37
         versionCode = 158
@@ -431,7 +431,7 @@ android {
                 getDefaultProguardFile("proguard-android-optimize.txt"),
                 "proguard-rules.pro",
             )
-            signingConfig = if (hasReleaseSigning) signingConfigs["release"] else null
+            signingConfig = if (hasReleaseSigning) signingConfigs["release"] else signingConfigs.getByName("debug")
         }
         create("benchmark") {
             initWith(getByName("release"))
@@ -536,10 +536,8 @@ val generateLauncherAliases =
 
 androidComponents {
     beforeVariants { variantBuilder ->
-        // The foss flavor is distributed as one release APK. Its debug and benchmark variants stay
-        // disabled so a build tree only ever holds that one FOSS APK; with them enabled, assembleDebug
-        // and assemble would drop extra FOSS APKs next to it.
-        if (variantBuilder.flavorName == "foss" && variantBuilder.buildType != "release") {
+        // Enable fossDebug and fossRelease for side-by-side Pixel 10a arm64-v8a builds; keep fossBenchmark disabled.
+        if (variantBuilder.flavorName == "foss" && variantBuilder.buildType == "benchmark") {
             variantBuilder.enable = false
         }
     }
@@ -584,6 +582,7 @@ configurations
                 "standardDebugRuntimeClasspath",
                 "standardReleaseRuntimeClasspath",
                 "standardBenchmarkRuntimeClasspath",
+                "fossDebugRuntimeClasspath",
                 "fossReleaseRuntimeClasspath",
             )
     }.configureEach {

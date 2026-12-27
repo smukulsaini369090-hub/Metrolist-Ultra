@@ -31,3 +31,12 @@
 # Inlined into toCanonicalHost, OkHttp's IDNA table lookup crashes in ART's JIT code on some phones
 # while a URL is parsed. Keeping the class whole leaves the lookup in methods of its own.
 -keep,allowshrinking,allowobfuscation class okhttp3.internal.idn.** { *; }
+
+# Preserve kotlinx.serialization DTOs and companion serializers inside the lossless/ISRC audio engine.
+-keep,includedescriptorclasses class com.metrolist.shared.audio.** { *; }
+-keepclassmembers class com.metrolist.shared.audio.** {
+    *** Companion;
+}
+-keepclasseswithmembers class com.metrolist.shared.audio.** {
+    kotlinx.serialization.KSerializer serializer(...);
+}

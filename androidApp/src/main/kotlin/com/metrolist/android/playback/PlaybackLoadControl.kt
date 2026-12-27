@@ -10,9 +10,9 @@ import androidx.media3.exoplayer.source.TrackGroupArray
 import androidx.media3.exoplayer.trackselection.ExoTrackSelection
 import androidx.media3.exoplayer.upstream.DefaultAllocator
 
-private const val AUDIO_BURST_TARGET_BYTES = 4 * 1024 * 1024
+private const val AUDIO_BURST_TARGET_BYTES = 24 * 1024 * 1024
 private const val AUDIO_BURST_MAX_BUFFER_US = 180_000_000L
-private const val AUDIO_BURST_REFILL_DURATION_US = 20_000_000L
+private const val AUDIO_BURST_REFILL_DURATION_US = 30_000_000L
 private const val VIDEO_BUFFER_FOR_PLAYBACK_MS = 500
 private const val VIDEO_BUFFER_FOR_PLAYBACK_AFTER_REBUFFER_MS = 2_000
 
@@ -24,8 +24,8 @@ internal fun playbackTargetBufferBytes(hasVideo: Boolean): Int =
     }
 
 internal fun createPlaybackLoadControl(
-    bufferForPlaybackMs: Int = 750,
-    bufferForPlaybackAfterRebufferMs: Int = 2_000,
+    bufferForPlaybackMs: Int = 1_000,
+    bufferForPlaybackAfterRebufferMs: Int = 2_500,
 ): DefaultLoadControl = PlaybackLoadControl(bufferForPlaybackMs, bufferForPlaybackAfterRebufferMs)
 
 private class PlaybackLoadControl(
@@ -33,10 +33,10 @@ private class PlaybackLoadControl(
     bufferForPlaybackAfterRebufferMs: Int,
 ) : DefaultLoadControl(
         DefaultAllocator(true, C.DEFAULT_BUFFER_SEGMENT_SIZE),
-        10_000,
-        10_000,
-        20_000,
-        20_000,
+        15_000,
+        15_000,
+        45_000,
+        45_000,
         bufferForPlaybackMs,
         bufferForPlaybackMs,
         bufferForPlaybackAfterRebufferMs,

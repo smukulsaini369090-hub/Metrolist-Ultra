@@ -49,10 +49,23 @@ import com.metrolist.shared.constants.ArtistFilter
 import com.metrolist.shared.constants.ArtistFilterKey
 import com.metrolist.shared.constants.ArtistNameAliasesJsonKey
 import com.metrolist.shared.constants.AudioBoostDbKey
+import com.metrolist.shared.constants.AudioClarityModeKey
 import com.metrolist.shared.constants.AudioOffloadFailedBuildKey
 import com.metrolist.shared.constants.AudioOutputDeviceKey
 import com.metrolist.shared.constants.AudioOutputDeviceNameKey
 import com.metrolist.shared.constants.AudioTrackPlaybackParamsKey
+import com.metrolist.shared.constants.AudiophileAutopilotEnabledKey
+import com.metrolist.shared.constants.LosslessIsrcCacheJsonKey
+import com.metrolist.shared.constants.LosslessMirrorUrlsJsonKey
+import com.metrolist.shared.constants.LosslessRegistryCacheJsonKey
+import com.metrolist.shared.constants.LosslessRegistrySyncedAtMsKey
+import com.metrolist.shared.constants.PureDirectModeKey
+import com.metrolist.shared.constants.CrystalClarityOverrideKey
+import com.metrolist.shared.constants.DeviceAudioMemoryJsonKey
+import com.metrolist.shared.constants.StudioDspEnabledKey
+import com.metrolist.shared.constants.StudioDspPresetKey
+import com.metrolist.shared.constants.UltraAutopilotConfiguredKey
+import com.metrolist.shared.constants.UserCustomizedSongCacheSizeKey
 import com.metrolist.shared.constants.AutoBackupEnabledKey
 import com.metrolist.shared.constants.AutoBackupFrequencyKey
 import com.metrolist.shared.constants.AutoBackupLastSuccessEpochKey
@@ -422,7 +435,7 @@ class Settings(
 
     var materialYouEnabled by preference(true)
     var dynamicTheme by preference(true)
-    var themeMode by preference(ThemeMode.AUTO)
+    var themeMode by preference(ThemeMode.PURE_BLACK)
     var autoPureBlack by preference(AutoPureBlackKey, false)
     var selectedThemeColor by preference(0L)
     var themePaletteStyle by preference(ThemePaletteStyle.DYNAMIC)
@@ -532,7 +545,20 @@ class Settings(
     val isAnimatedArtworkOrCanvasEnabled: Boolean
         get() = isCanvasEnabled || enableAnimatedCovers
 
-    var audioQuality by preference("AUTO")
+    var audioQuality by preference("HIGH")
+    var audioClarityMode by preference(AudioClarityModeKey, AudioClarityMode.UNBEATABLE)
+    var losslessMirrorUrlsJson by preference(LosslessMirrorUrlsJsonKey, "")
+    var audiophileAutopilotEnabled by preference(AudiophileAutopilotEnabledKey, true)
+    var ultraAutopilotConfigured by preference(UltraAutopilotConfiguredKey, false)
+    var userCustomizedSongCacheSize by preference(UserCustomizedSongCacheSizeKey, false)
+    var losslessIsrcCacheJson by preference(LosslessIsrcCacheJsonKey, "")
+    var losslessRegistryCacheJson by preference(LosslessRegistryCacheJsonKey, "")
+    var losslessRegistrySyncedAtMs by preference(LosslessRegistrySyncedAtMsKey, 0L)
+    var pureDirectMode by preference(PureDirectModeKey, false)
+    var studioDspEnabled by preference(StudioDspEnabledKey, false)
+    var studioDspPreset by preference(StudioDspPresetKey, StudioDspPreset.REFERENCE_FLAT)
+    var crystalClarityOverride by preference(CrystalClarityOverrideKey, "AUTO")
+    var deviceAudioMemoryJson by preference(DeviceAudioMemoryJsonKey, "")
     var audioNormalization by preference(false)
     var loudnessLevel by preference(LoudnessLevelKey, LoudnessLevel.BALANCED)
     var volume by preference(0.7f)
@@ -827,7 +853,7 @@ class Settings(
     var showCachedPlaylist by preference(true)
 
     var songCacheEnabled by preference(true)
-    var maxSongCacheSize by preference(1024)
+    var maxSongCacheSize by preference(2048)
     var maxImageCacheSize by preference(512)
     var audioCacheLocation by preference("INTERNAL")
     var downloadLocation by preference("INTERNAL")
@@ -1674,6 +1700,12 @@ class Settings(
                     CarLightsDeviceAddressKey,
                     CarLightsDeviceNameKey,
                     AudioOffloadFailedBuildKey,
+                    CrystalClarityOverrideKey,
+                    DeviceAudioMemoryJsonKey,
+                    UltraAutopilotConfiguredKey,
+                    LosslessIsrcCacheJsonKey,
+                    LosslessRegistryCacheJsonKey,
+                    LosslessRegistrySyncedAtMsKey,
                     PlayAlongsideOtherAppsKey,
                     "knownUploadIdsJson",
                     "hasNewUploads",

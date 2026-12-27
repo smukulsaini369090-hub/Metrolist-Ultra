@@ -12,6 +12,10 @@ import com.metrolist.innertubex.extraction.strategy.ClientFallbackStrategy
 import com.metrolist.innertubex.extraction.strategy.ClientHealthMonitor
 import com.metrolist.innertubex.extraction.strategy.ContentAwareFallbackStrategy
 import com.metrolist.shared.BuildConfig
+import com.metrolist.shared.audio.IsrcResolver
+import com.metrolist.shared.audio.LosslessAudioResolver
+import com.metrolist.shared.audio.MirrorHealthEngine
+import com.metrolist.shared.audio.MirrorRegistrySyncer
 import com.metrolist.shared.api.lyrics.AiModelCatalog
 import com.metrolist.shared.api.lyrics.LyprioLyricsProvider
 import com.metrolist.shared.api.lyrics.LyricsClient
@@ -71,15 +75,26 @@ val sharedModule =
             )
         }
 
+        single { MirrorHealthEngine(httpClient = get()) }
+        single { MirrorRegistrySyncer(httpClient = get(), healthEngine = get(), json = get()) }
+        single { IsrcResolver(httpClient = get(), json = get()) }
         single<StreamResolver> {
-            DefaultStreamResolver(
-                extractor = get(),
-                innerTube = get(),
-                tokenProvider = getOrNull(),
-                clientHealthTracker = get(),
-                playerConfigRefresh = { get<YouTubeCipherService>().refreshAfterStreamRejection() },
-                musicVideoResolver = get(),
-                localAudioSource = getOrNull<LocalAudioSource>(),
+            LosslessAudioResolver(
+                delegate =
+                    DefaultStreamResolver(
+                        extractor = get(),
+                        innerTube = get(),
+                        tokenProvider = getOrNull(),
+                        clientHealthTracker = get(),
+                        playerConfigRefresh = { get<YouTubeCipherService>().refreshAfterStreamRejection() },
+                        musicVideoResolver = get(),
+                        localAudioSource = getOrNull<LocalAudioSource>(),
+                    ),
+                httpClient = get(),
+                healthEngine = get(),
+                registrySyncer = get(),
+                isrcResolver = get(),
+                json = get(),
             )
         }
 

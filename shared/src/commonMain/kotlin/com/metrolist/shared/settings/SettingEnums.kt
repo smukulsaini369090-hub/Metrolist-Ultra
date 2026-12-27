@@ -220,3 +220,18 @@ enum class GridItemSize {
 }
 
 enum class SongShareLink { YOUTUBE_MUSIC, SONG_LINK }
+
+enum class AudioClarityMode {
+    UNBEATABLE,
+    LOSSLESS_CD,
+    HIGH_EFFICIENCY,
+}
+
+enum class StudioDspPreset {
+    REFERENCE_FLAT,
+    STUDIO_VOCAL_CLARITY,
+    DEEP_SUB_BASS,
+    CAR_CABIN,
+    CUSTOM,
+    CONCERT_HALL,
+}

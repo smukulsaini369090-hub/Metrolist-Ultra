@@ -30,6 +30,7 @@ import androidx.media3.exoplayer.audio.MediaCodecAudioRenderer
 import androidx.media3.exoplayer.audio.SilenceSkippingAudioProcessor
 import androidx.media3.exoplayer.mediacodec.MediaCodecSelector
 import androidx.media3.exoplayer.source.MediaSource
+import com.metrolist.shared.audio.AudiophileAutopilot
 import com.metrolist.shared.playback.InstantSilenceDetector
 import com.metrolist.shared.playback.PlaybackSeekSource
 import com.metrolist.shared.playback.instantSilenceSeekTarget
@@ -43,6 +44,8 @@ import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.collectLatest
 import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.launch
 import java.nio.ByteBuffer
 import java.nio.ByteOrder
@@ -59,10 +62,21 @@ internal class SilenceSkippingSupport(
     onOutputSignal: (AudioOutputSignal) -> Unit = {},
     /** Runs first, so the equalizer applies to the mix it splices in. */
     private val splice: AutomixSpliceAudioProcessor? = null,
+    /** Runs after equalizer and normalization, and before silence detection/skipping and Sonic. */
+    private val concertHall: ConcertHallAudioProcessor? = null,
+    /** Mutually exclusive with [concertHall]; runs at the same 32-bit float stage. */
+    private val crystalClarity: CrystalClarityAudioProcessor? = null,
+    /** Runs strictly after [concertHall] and [crystalClarity], and before silence detection/skipping and Sonic. */
+    private val bs2bCrossfeed: Bs2bCrossfeedAudioProcessor? = null,
 ) {
     @Volatile var audioOffloadPreferences: AudioOffloadPreferences = AudioOffloadPreferences.DEFAULT
     private val mixing get() = splice?.mixing == true
-    private val skipSilence get() = !mixing && Settings.shared.skipSilence
+    private val skipSilence
+        get() =
+            !mixing &&
+                !AudiophileAutopilot.effectivePureDirect() &&
+                !AudiophileAutopilot.effectiveConcertHallParams().enabled &&
+                Settings.shared.skipSilence
 
     private val scope = CoroutineScope(Dispatchers.Main.immediate + SupervisorJob())
     private val detector = SilenceDetectorAudioProcessor()
@@ -79,7 +93,13 @@ internal class SilenceSkippingSupport(
 
     fun pollPlaybackHead(): PlaybackHeadSample? = audioPositionDiagnostics.pollPlaybackHead()
 
-    fun audioDiagnosticDetails(): Map<String, String> = positionDiagnostics + audioOutputDetails + equalizer?.diagnosticDetails().orEmpty()
+    fun audioDiagnosticDetails(): Map<String, String> =
+        positionDiagnostics +
+            audioOutputDetails +
+            equalizer?.diagnosticDetails().orEmpty() +
+            concertHall?.diagnosticDetails().orEmpty() +
+            crystalClarity?.diagnosticDetails().orEmpty() +
+            bs2bCrossfeed?.diagnosticDetails().orEmpty()
 
     val renderersFactory =
         object : DefaultRenderersFactory(context) {
@@ -97,6 +117,7 @@ internal class SilenceSkippingSupport(
                             musicAudioProcessorChain(
                                 *listOfNotNull(splice, splice?.resampler, equalizer).toTypedArray(),
                                 *extraProcessors,
+                                *listOfNotNull(concertHall, crystalClarity, bs2bCrossfeed).toTypedArray(),
                                 detector,
                             ),
                         ),
@@ -217,9 +238,15 @@ internal class SilenceSkippingSupport(
         player.addListener(listener)
         scope.launch {
             try {
-                snapshotFlow { skipSilence to Settings.shared.skipSilenceInstant }
-                    .combine(playing) { settings, isPlaying -> Triple(settings.first, settings.second, isPlaying) }
-                    .collectLatest { (enabled, instant, isPlaying) ->
+                combine(
+                    snapshotFlow { Settings.shared.skipSilence to Settings.shared.skipSilenceInstant },
+                    AudiophileAutopilot.state
+                        .map { it.decision.pureDirect || it.concertHallParams.enabled }
+                        .distinctUntilChanged(),
+                    playing,
+                ) { (skipEnabled, instant), bypassSilence, isPlaying ->
+                    Triple(!mixing && skipEnabled && !bypassSilence, instant, isPlaying)
+                }.collectLatest { (enabled, instant, isPlaying) ->
                         player.skipSilenceEnabled = enabled
                         detector.enabled = enabled && instant
                         detector.resetTracking()
@@ -256,7 +283,7 @@ internal fun pitchSafeAudioSink(
     val sink =
         DefaultAudioSink
             .Builder(context)
-            .setEnableFloatOutput(false)
+            .setEnableFloatOutput(true)
             .setEnableAudioOutputPlaybackParameters(hardwarePlaybackParameters)
             .setAudioOutputProvider(outputProvider())
             .setAudioProcessorChain(processors)

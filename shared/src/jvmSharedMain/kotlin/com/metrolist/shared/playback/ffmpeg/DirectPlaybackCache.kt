@@ -31,7 +31,7 @@ import kotlin.time.Duration.Companion.milliseconds
 
 object DirectPlaybackCache {
     private const val MAX_CAPTURES = 8
-    private const val MAX_CAPTURE_BYTES = 512L * 1024 * 1024
+    private const val MAX_CAPTURE_BYTES = 1024L * 1024 * 1024
     private const val UNKNOWN_SIZE_STAGING_HEADROOM_BYTES = 16L * 1024 * 1024
     private const val FETCH_RANGE_TRANSIENT_RETRIES = 2
 

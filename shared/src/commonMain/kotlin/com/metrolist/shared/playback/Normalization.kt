@@ -14,3 +14,15 @@ fun normalizationBoostPcm16(
     val limited = if (magnitude <= 0.9) boosted else sign(boosted) * (0.9 + 0.1 * tanh((magnitude - 0.9) / 0.1))
     return (limited * 32768.0).toInt().coerceIn(Short.MIN_VALUE.toInt(), Short.MAX_VALUE.toInt()).toShort()
 }
+
+fun normalizationBoostPcmFloat(
+    sample: Float,
+    gain: Float,
+): Float {
+    if (!sample.isFinite()) return 0f
+    if (gain <= 1f) return sample.coerceIn(-1f, 1f)
+    val boosted = sample.toDouble() * gain.toDouble()
+    val magnitude = abs(boosted)
+    val limited = if (magnitude <= 0.9) boosted else sign(boosted) * (0.9 + 0.1 * tanh((magnitude - 0.9) / 0.1))
+    return limited.coerceIn(-1.0, 1.0).toFloat()
+}

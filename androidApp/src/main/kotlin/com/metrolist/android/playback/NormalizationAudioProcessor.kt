@@ -6,7 +6,9 @@ import androidx.media3.common.Timeline
 import androidx.media3.common.audio.AudioProcessor
 import androidx.media3.common.audio.BaseAudioProcessor
 import androidx.media3.common.util.UnstableApi
+import com.metrolist.shared.audio.AudiophileAutopilot
 import com.metrolist.shared.playback.normalizationBoostPcm16
+import com.metrolist.shared.playback.normalizationBoostPcmFloat
 import com.metrolist.shared.youtube.playback.PlaybackResource
 import java.nio.ByteBuffer
 
@@ -26,6 +28,7 @@ internal class NormalizationAudioProcessor(
         private set
 
     private var streamResource: PlaybackResource? = null
+    private var isFloatEncoding = false
 
     @Volatile private var streamGain = 1f
     private var pendingInput = AudioProcessor.EMPTY_BUFFER
@@ -34,8 +37,15 @@ internal class NormalizationAudioProcessor(
 
     @Synchronized
     fun refreshGain() {
-        normalizationGain = gain(resource)
-        streamGain = if (streamResource == null || streamResource === resource) normalizationGain else gain(streamResource)
+        val pureDirect = AudiophileAutopilot.effectivePureDirect()
+        val rawGain = if (pureDirect) 1f else gain(resource)
+        normalizationGain = rawGain
+        streamGain =
+            when {
+                pureDirect -> 1f
+                streamResource == null || streamResource === resource -> rawGain
+                else -> gain(streamResource)
+            }
     }
 
     @Synchronized
@@ -51,8 +61,13 @@ internal class NormalizationAudioProcessor(
     }
 
     override fun onConfigure(inputAudioFormat: AudioProcessor.AudioFormat): AudioProcessor.AudioFormat {
-        // Bypass non-PCM16 output instead of failing sink configuration.
-        if (inputAudioFormat.encoding != C.ENCODING_PCM_16BIT) return AudioProcessor.AudioFormat.NOT_SET
+        val validEncoding =
+            inputAudioFormat.encoding == C.ENCODING_PCM_FLOAT ||
+                inputAudioFormat.encoding == C.ENCODING_PCM_16BIT
+        if (!validEncoding || inputAudioFormat.channelCount <= 0 || inputAudioFormat.sampleRate <= 0) {
+            return AudioProcessor.AudioFormat.NOT_SET
+        }
+        isFloatEncoding = inputAudioFormat.encoding == C.ENCODING_PCM_FLOAT
         return inputAudioFormat
     }
 
@@ -89,8 +104,23 @@ internal class NormalizationAudioProcessor(
             return
         }
         val output = replaceOutputBuffer(inputBuffer.remaining())
-        while (inputBuffer.hasRemaining()) {
-            output.putShort(normalize(inputBuffer.short, gain))
+        output.order(inputBuffer.order())
+        if (isFloatEncoding) {
+            val count = inputBuffer.remaining() / 4
+            repeat(count) {
+                val sample = inputBuffer.float
+                val normalized =
+                    when {
+                        !sample.isFinite() -> 0f
+                        gain < 1f -> (sample * gain).coerceIn(-1f, 1f)
+                        else -> normalizationBoostPcmFloat(sample, gain)
+                    }
+                output.putFloat(normalized)
+            }
+        } else {
+            while (inputBuffer.hasRemaining()) {
+                output.putShort(normalize(inputBuffer.short, gain))
+            }
         }
         output.flip()
     }
@@ -115,6 +145,7 @@ internal class NormalizationAudioProcessor(
 
     override fun onReset() {
         applyAtSplice = false
+        isFloatEncoding = false
         pendingInput = AudioProcessor.EMPTY_BUFFER
         pendingOutput = AudioProcessor.EMPTY_BUFFER
         passthrough.reset()

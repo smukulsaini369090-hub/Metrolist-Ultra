@@ -14,7 +14,7 @@ import com.metrolist.shared.equalizer.MIN_AUDIO_PREAMP_DB
 import com.metrolist.shared.equalizer.ParametricEqualizer
 import java.nio.ByteBuffer
 
-/** Bypasses non-16-bit PCM to avoid failing playback on unsupported formats. */
+/** Supports both 32-bit float and 16-bit PCM while bypassing unsupported formats cleanly. */
 @OptIn(UnstableApi::class)
 internal class EqualizerAudioProcessor(
     private val configuration: () -> EqualizerConfiguration = { EqualizerProfiles.configuration },
@@ -24,6 +24,8 @@ internal class EqualizerAudioProcessor(
 
     private var equalizer: ParametricEqualizer? = null
     private var samples = ShortArray(0)
+    private var floatSamples = FloatArray(0)
+    private var isFloatEncoding = false
     private var pendingInput = AudioProcessor.EMPTY_BUFFER
     private var pendingOutput = AudioProcessor.EMPTY_BUFFER
     private val passthrough = PassthroughView()
@@ -42,7 +44,13 @@ internal class EqualizerAudioProcessor(
 
     override fun onConfigure(inputAudioFormat: AudioProcessor.AudioFormat): AudioProcessor.AudioFormat {
         configuredFormat = inputAudioFormat
-        if (inputAudioFormat.encoding != C.ENCODING_PCM_16BIT) return AudioProcessor.AudioFormat.NOT_SET
+        val validEncoding =
+            inputAudioFormat.encoding == C.ENCODING_PCM_FLOAT ||
+                inputAudioFormat.encoding == C.ENCODING_PCM_16BIT
+        if (!validEncoding || inputAudioFormat.channelCount <= 0 || inputAudioFormat.sampleRate <= 0) {
+            return AudioProcessor.AudioFormat.NOT_SET
+        }
+        isFloatEncoding = inputAudioFormat.encoding == C.ENCODING_PCM_FLOAT
         equalizer = ParametricEqualizer(inputAudioFormat.sampleRate, inputAudioFormat.channelCount)
         return inputAudioFormat
     }
@@ -60,6 +68,40 @@ internal class EqualizerAudioProcessor(
         val current = configuration()
         eq?.update(current.profile)
         val boostDb = current.preampDb.coerceIn(MIN_AUDIO_PREAMP_DB, MAX_AUDIO_BOOST_DB)
+
+        if (isFloatEncoding) {
+            val count = size / 4
+            if (count <= 0) return
+            val bypassCandidate = (eq == null || eq.canBypassUnityFloat(boostDb)) && !AudioSpectrumMeter.hasConsumers.value
+            if (bypassCandidate && allFloatInUnitRange(inputBuffer, count)) {
+                gainReductionDb = 0f
+                pendingInput = inputBuffer
+                pendingOutput = passthrough.of(inputBuffer)
+                return
+            }
+            if (floatSamples.size < count) floatSamples = FloatArray(count)
+            val output = replaceOutputBuffer(count * 4)
+            output.order(inputBuffer.order())
+            inputBuffer.asFloatBuffer().get(floatSamples, 0, count)
+            inputBuffer.position(inputBuffer.limit())
+            if (eq != null) {
+                eq.processPcmFloat(floatSamples, count, boostDb)
+            }
+            val currentGr = eq?.gainReductionDb?.toFloat() ?: 0f
+            gainReductionDb = currentGr
+            AudioSpectrumMeter.accept(
+                floatSamples,
+                count,
+                inputAudioFormat.channelCount,
+                inputAudioFormat.sampleRate,
+                currentGr,
+            )
+            output.asFloatBuffer().put(floatSamples, 0, count)
+            output.position(count * 4)
+            output.flip()
+            return
+        }
+
         if ((eq == null || eq.canBypassPcm16(boostDb)) && !AudioSpectrumMeter.hasConsumers.value) {
             gainReductionDb = 0f
             pendingInput = inputBuffer
@@ -81,11 +123,23 @@ internal class EqualizerAudioProcessor(
             count,
             inputAudioFormat.channelCount,
             inputAudioFormat.sampleRate,
-            eq?.gainReductionDb?.toFloat() ?: 0f,
+            gainReductionDb,
         )
         output.asShortBuffer().put(samples, 0, count)
         output.position(count * 2)
         output.flip()
+    }
+
+    private fun allFloatInUnitRange(
+        buffer: ByteBuffer,
+        count: Int,
+    ): Boolean {
+        val base = buffer.position()
+        for (i in 0 until count) {
+            val s = buffer.getFloat(base + i * 4)
+            if (!s.isFinite() || s !in -1f..1f) return false
+        }
+        return true
     }
 
     override fun getOutput(): ByteBuffer {

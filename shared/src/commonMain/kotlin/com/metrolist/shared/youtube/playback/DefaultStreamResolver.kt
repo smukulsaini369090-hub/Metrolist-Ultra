@@ -124,6 +124,7 @@ class DefaultStreamResolver(
         private const val DIRECT_AUDIO_TIMEOUT_MS = 5_000L
 
         private const val PREFERRED_CLIENT_TIMEOUT_MS = 20_000L
+        private const val AUDIO_TIER_TIE_BREAK_WAIT_MS = 350L
 
         // YouTube ends this client's media after about a minute for some visitor IDs.
         private val CUTOFF_PROFILES = setOf("VISIONOS_SABR__nopo")
@@ -899,7 +900,22 @@ class DefaultStreamResolver(
                                 pending.forEach { candidate -> candidate.onAwait { candidate to it } }
                             }
                         pending.remove(completed)
-                        result.getOrNull()?.let { return@coroutineScope it }
+                        val stream = result.getOrNull()
+                        if (stream != null) {
+                            var resolved: ExtractedStream = stream
+                            val tier = audioStreamTierRank(resolved.toAudioStreamCandidate())
+                            val sibling = pending.singleOrNull()
+                            if (tier < AUDIO_TIER_PREMIUM_HIGH && sibling != null) {
+                                val siblingResult = withTimeoutOrNull(AUDIO_TIER_TIE_BREAK_WAIT_MS) { sibling.await() }
+                                pending.remove(sibling)
+                                val siblingStream = siblingResult?.getOrNull()
+                                if (siblingStream != null) {
+                                    resolved =
+                                        selectBestAudioStream(listOf(resolved, siblingStream)) { it.toAudioStreamCandidate() } ?: resolved
+                                }
+                            }
+                            return@coroutineScope resolved
+                        }
                         result.exceptionOrNull()?.let { failure = it }
                     }
                     failure?.let { throw it }

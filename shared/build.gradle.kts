@@ -842,6 +842,23 @@ val generateBuildConfig =
                 "LYPRIO_HMAC_KEY must be a base64-encoded 32-byte key"
             }
         }
+        val losslessRegistryUrl =
+            providers
+                .gradleProperty("LOSSLESS_REGISTRY_URL")
+                .filter { it.isNotBlank() }
+                .orElse(providers.environmentVariable("LOSSLESS_REGISTRY_URL").filter { it.isNotBlank() })
+                .orElse(providers.provider { localProperties.getProperty("LOSSLESS_REGISTRY_URL").orEmpty() }.filter { it.isNotBlank() })
+                .orElse(providers.provider { "" })
+                .get()
+                .trim()
+        if (losslessRegistryUrl.isNotBlank()) {
+            val registryUri = URI(losslessRegistryUrl)
+            require(
+                registryUri.scheme.equals("https", ignoreCase = true) &&
+                    registryUri.userInfo == null &&
+                    !registryUri.host.isNullOrBlank(),
+            ) { "LOSSLESS_REGISTRY_URL must be an HTTPS URL without embedded credentials" }
+        }
         val sentryDsn =
             providers
                 .gradleProperty("SENTRY_DSN")
@@ -859,6 +876,7 @@ val generateBuildConfig =
         inputs.property("lyprioBaseUrl", buildsFoss.map { if (it) "" else lyprioBaseUrl })
         inputs.property("lyprioHmacKey", buildsFoss.map { if (it) "" else lyprioHmacKey })
         inputs.property("sentryDsn", buildsFoss.map { if (it) "" else sentryDsn })
+        inputs.property("losslessRegistryUrl", losslessRegistryUrl)
         inputs.property("appVersion", appVersion)
         inputs.property("bundledLanguageTags", bundledLanguageTags.joinToString(","))
 
@@ -885,6 +903,7 @@ val generateBuildConfig =
                     const val LYPRIO_BASE_URL = "${inputs.properties["lyprioBaseUrl"]}"
                     const val LYPRIO_HMAC_KEY = "${inputs.properties["lyprioHmacKey"]}"
                     const val SENTRY_DSN = "${inputs.properties["sentryDsn"]}"
+                    const val LOSSLESS_REGISTRY_URL = "${inputs.properties["losslessRegistryUrl"]}"
                     const val APP_VERSION = "${inputs.properties["appVersion"]}"
                     const val BUNDLED_LANGUAGE_TAGS = "${inputs.properties["bundledLanguageTags"]}"
                     const val DEBUG = ${inputs.properties["debug"]}

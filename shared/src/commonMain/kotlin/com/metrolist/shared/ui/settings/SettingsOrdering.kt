@@ -80,6 +80,8 @@ internal fun List<SettingsGroupRegistration>.prioritized(page: SettingsPageId): 
 
                 SettingsPageId.PLAYER to "audio" -> {
                     listOf(
+                        "audioClarityMode",
+                        "losslessMirrorUrls",
                         "audioQuality",
                         "audioOutputDevice",
                         "seekDuration",

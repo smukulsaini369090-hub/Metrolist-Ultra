@@ -8,8 +8,8 @@
 <resources xmlns:tools="http://schemas.android.com/tools">
     <!-- Bottom navigation -->
     <!-- Translators: Label for app name in the multiple app screens. -->
-    <string name="app_name" translatable="false">Metrolist</string>
-    <string name="app_name_debug" translatable="false">Metrolist Debug</string>
+    <string name="app_name" translatable="false">Metrolist Ultra</string>
+    <string name="app_name_debug" translatable="false">Metrolist Ultra Debug</string>
     <string name="account_menu_license" translatable="false">GPL-3.0 MetrolistGroup</string>
     <!-- Translators: Apple mobile platform name displayed in application information. -->
     <!-- Translators: Navigation label for home in the multiple app screens. -->
@@ -6324,4 +6324,73 @@
     <string name="remote_api_revoke">Revoke</string>
     <!-- Translators: %1$s is the name of a client. -->
     <string name="remote_api_revoke_message">%1$s is disconnected and can no longer connect. This cannot be undone.</string>
+    <string name="audio_clarity_mode">Audio clarity mode</string>
+    <string name="audio_clarity_mode_summary">Try Hi-Res or CD lossless FLAC mirrors before falling back to YouTube Music max Opus</string>
+    <string name="audio_clarity_unbeatable">Unbeatable (24-bit/96kHz FLAC)</string>
+    <string name="audio_clarity_lossless_cd">Lossless CD (16-bit/44.1kHz FLAC)</string>
+    <string name="audio_clarity_high_efficiency">High Efficiency (YT Opus 251 / 256kbps)</string>
+    <string name="lossless_mirrors_title">Lossless mirror endpoints</string>
+    <string name="lossless_mirrors_summary">Configure hifi-api compatible HTTPS mirror URLs as a JSON array</string>
+    <string name="lossless_mirrors_hint">Example: ["https://mirror.example.org"] (leave empty to use YouTube Music directly)</string>
+    <string name="lossless_mirrors_invalid">Enter a valid JSON array of HTTPS mirror URLs, or leave empty</string>
+    <string name="lossless_mirrors_count">%1$d active mirrors configured</string>
+    <string name="pure_direct_mode">Pure Direct (bypass normalization &amp; DSP)</string>
+    <string name="pure_direct_mode_summary">Route float audio without volume normalization or DSP coloration; request bit-perfect USB DAC output on Android 14+</string>
+    <string name="studio_dsp_title">Studio DSP engine</string>
+    <string name="studio_dsp_summary">10-band DynamicsProcessing EQ, multi-band compressor, and peak limiter</string>
+    <string name="studio_dsp_preset">Studio DSP preset</string>
+    <string name="studio_dsp_preset_flat">Bit-Perfect Flat (Reference)</string>
+    <string name="studio_dsp_preset_vocal">Studio Vocal &amp; Instrument Clarity</string>
+    <string name="studio_dsp_preset_bass">Deep Sub-Bass &amp; Punch</string>
+    <string name="studio_dsp_preset_concert_hall">Concert Hall (Studio Auditorium)</string>
+    <string name="studio_dsp_preset_custom">Custom 10-Band EQ</string>
+    <string name="studio_dsp_short_direct">Direct</string>
+    <string name="studio_dsp_short_flat">Flat</string>
+    <string name="studio_dsp_short_vocal">Vocal</string>
+    <string name="studio_dsp_short_bass">Sub-Bass</string>
+    <string name="studio_dsp_short_hall">Hall</string>
+    <string name="studio_dsp_short_custom">Custom</string>
+    <string name="audio_telemetry_loading">Resolving…</string>
+    <string name="audio_telemetry_flac_hires">FLAC • %1$d-bit / %2$s kHz • %3$d kbps</string>
+    <string name="audio_telemetry_flac_short">FLAC • %1$d-bit / %2$s kHz</string>
+    <string name="audio_telemetry_flac_compact">FLAC • %1$db/%2$sk</string>
+    <string name="audio_telemetry_stream">%1$s • %2$s • %3$d kbps</string>
+    <string name="audio_telemetry_stream_compact">%1$s • %2$dk</string>
+    <string name="audio_telemetry_codec_bitrate">%1$s • %2$d kbps</string>
+    <string name="audio_telemetry_codec_only">%1$s</string>
+    <string name="pure_direct_short">Pure Direct</string>
+    <string name="autopilot_title">Audiophile Autopilot</string>
+    <string name="autopilot_summary">Automatically tune DSP, Pure Direct, and limiter protection for each song and output device (USB DAC, Bluetooth, Wired, Speaker)</string>
+    <string name="autopilot_menu_auto">Auto (Song &amp; Device)</string>
+    <string name="autopilot_short_prefix">Auto</string>
+    <string name="autopilot_route_usb">USB</string>
+    <string name="autopilot_route_usb_bp">USB BP</string>
+    <string name="autopilot_route_car">Car</string>
+    <string name="autopilot_route_home_audio">TV/Bar</string>
+    <string name="autopilot_route_bt">BT</string>
+    <string name="studio_dsp_short_car">Cabin</string>
+    <string name="autopilot_route_wired">Wired</string>
+    <string name="autopilot_route_speaker">Spkr</string>
+    <string name="autopilot_tune_eq">Tune Equalizer (MetroEq)</string>
+    <string name="ultra_autopilot_title">Ultra Audio Autopilot</string>
+    <string name="ultra_autopilot_summary">Adapts audio clarity, uncompressed EQ, and caching automatically for every phone, speaker, soundbar, Bluetooth, USB DAC, TV, and car</string>
+    <string name="ultra_sound_profile">Sound profile</string>
+    <string name="ultra_profile_auto">Auto</string>
+    <string name="ultra_profile_concert_hall">Concert Hall</string>
+    <string name="ultra_profile_clarity">Studio Clarity</string>
+    <string name="ultra_profile_bass">Deep Bass</string>
+    <string name="ultra_profile_flat">Pure Flat</string>
+    <string name="ultra_sheet_title">Ultra Audio Autopilot</string>
+    <string name="ultra_sheet_subtitle">Best clarity for every song and speaker, configured in one tap.</string>
+    <string name="ultra_sheet_benefit_lossless_title">Studio Lossless Clarity</string>
+    <string name="ultra_sheet_benefit_lossless_desc">Prefers verified Hi-Res FLAC when available and falls back immediately to YouTube Music high Opus.</string>
+    <string name="ultra_sheet_benefit_hardware_title">Hardware-Aware Pure Sound</string>
+    <string name="ultra_sheet_benefit_hardware_desc">Adapts automatically for every phone speaker, Bluetooth device, wired headset, USB DAC, soundbar, TV, and Android Auto car stereo.</string>
+    <string name="ultra_sheet_benefit_cache_title">Smart Offline Caching</string>
+    <string name="ultra_sheet_benefit_cache_desc">Automatically allocates cache space based on your free storage without extra setup.</string>
+    <string name="ultra_sheet_activate">Activate Ultra Audio</string>
+    <string name="ultra_sheet_skip">Skip</string>
+    <string name="crystal_clarity_short">Crystal</string>
+    <string name="crystal_clarity_on_cd">Turn off Crystal Clarity</string>
+    <string name="crystal_clarity_off_cd">Turn on Crystal Clarity</string>
 </resources>

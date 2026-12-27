@@ -18,12 +18,16 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
+import com.metrolist.shared.audio.AudiophileAutopilot
+import com.metrolist.shared.audio.parseLosslessMirrorUrls
 import com.metrolist.shared.generated.resources.*
 import com.metrolist.shared.playback.automix.Automix
+import com.metrolist.shared.settings.AudioClarityMode
 import com.metrolist.shared.settings.KeepScreenOnMode
 import com.metrolist.shared.settings.LoudnessLevel
 import com.metrolist.shared.settings.ResumeOnOpenMode
 import com.metrolist.shared.settings.Settings
+import com.metrolist.shared.settings.StudioDspPreset
 import com.metrolist.shared.ui.components.mixingTitle
 import com.metrolist.shared.ui.icons.MetrolistIcons
 import com.metrolist.shared.utils.formatPlaybackPitch
@@ -45,6 +49,39 @@ internal fun SettingsUiRegistryBuilder.registerPlaybackSettings(host: SharedSett
             SettingsChoice("AUTO", stringResource(Res.string.audio_quality_auto)),
             SettingsChoice("HIGH", stringResource(Res.string.audio_quality_high)),
         )
+    val soundProfileChoices =
+        listOf(
+            SettingsChoice("AUTO", stringResource(Res.string.ultra_profile_auto)),
+            SettingsChoice("CONCERT_HALL", stringResource(Res.string.ultra_profile_concert_hall)),
+            SettingsChoice("CLARITY", stringResource(Res.string.ultra_profile_clarity)),
+            SettingsChoice("BASS", stringResource(Res.string.ultra_profile_bass)),
+            SettingsChoice("FLAT", stringResource(Res.string.ultra_profile_flat)),
+        )
+    val selectedSoundProfileId =
+        when {
+            settings.audiophileAutopilotEnabled -> "AUTO"
+            settings.pureDirectMode -> "FLAT"
+            settings.studioDspEnabled && settings.studioDspPreset == StudioDspPreset.CONCERT_HALL -> "CONCERT_HALL"
+            settings.studioDspEnabled && settings.studioDspPreset == StudioDspPreset.STUDIO_VOCAL_CLARITY -> "CLARITY"
+            settings.studioDspEnabled && settings.studioDspPreset == StudioDspPreset.DEEP_SUB_BASS -> "BASS"
+            else -> "FLAT"
+        }
+    val audioClarityChoices =
+        listOf(
+            SettingsChoice(AudioClarityMode.UNBEATABLE.name, stringResource(Res.string.audio_clarity_unbeatable)),
+            SettingsChoice(AudioClarityMode.LOSSLESS_CD.name, stringResource(Res.string.audio_clarity_lossless_cd)),
+            SettingsChoice(AudioClarityMode.HIGH_EFFICIENCY.name, stringResource(Res.string.audio_clarity_high_efficiency)),
+        )
+    val studioDspPresetChoices =
+        listOf(
+            SettingsChoice(StudioDspPreset.REFERENCE_FLAT.name, stringResource(Res.string.studio_dsp_preset_flat)),
+            SettingsChoice(StudioDspPreset.STUDIO_VOCAL_CLARITY.name, stringResource(Res.string.studio_dsp_preset_vocal)),
+            SettingsChoice(StudioDspPreset.DEEP_SUB_BASS.name, stringResource(Res.string.studio_dsp_preset_bass)),
+            SettingsChoice(StudioDspPreset.CONCERT_HALL.name, stringResource(Res.string.studio_dsp_preset_concert_hall)),
+            SettingsChoice(StudioDspPreset.CUSTOM.name, stringResource(Res.string.studio_dsp_preset_custom)),
+        )
+    val invalidMirrorError = stringResource(Res.string.lossless_mirrors_invalid)
+    val configuredMirrorsCount = parseLosslessMirrorUrls(settings.losslessMirrorUrlsJson)?.size ?: 0
     val loudnessLevelChoices =
         LoudnessLevel.entries.map { level ->
             SettingsChoice(
@@ -101,6 +138,39 @@ internal fun SettingsUiRegistryBuilder.registerPlaybackSettings(host: SharedSett
         }
 
         group("audio", stringResource(Res.string.general)) {
+            if (settings.devtoolsUnlocked) {
+                choice(
+                    id = "audioClarityMode",
+                    title = stringResource(Res.string.audio_clarity_mode),
+                    valueLabel = audioClarityChoices.first { it.id == settings.audioClarityMode.name }.label,
+                    choices = audioClarityChoices,
+                    selectedChoiceId = settings.audioClarityMode.name,
+                    description = stringResource(Res.string.audio_clarity_mode_summary),
+                ) {
+                    settings.audioClarityMode = AudioClarityMode.valueOf(it)
+                    host.onSettingChanged(SettingsChangeEffect.AUDIO, null)
+                }
+                text(
+                    id = "losslessMirrorUrls",
+                    title = stringResource(Res.string.lossless_mirrors_title),
+                    description =
+                        if (configuredMirrorsCount > 0) {
+                            stringResource(Res.string.lossless_mirrors_count, configuredMirrorsCount)
+                        } else {
+                            stringResource(Res.string.lossless_mirrors_summary)
+                        },
+                    value = settings.losslessMirrorUrlsJson,
+                    placeholder = stringResource(Res.string.lossless_mirrors_hint),
+                    multiline = true,
+                    textError = { candidate ->
+                        if (parseLosslessMirrorUrls(candidate) == null) invalidMirrorError else null
+                    },
+                ) { updated ->
+                    if (parseLosslessMirrorUrls(updated) != null) {
+                        settings.losslessMirrorUrlsJson = updated.trim()
+                    }
+                }
+            }
             choice(
                 id = "audioQuality",
                 title = stringResource(Res.string.audio_quality),
@@ -264,9 +334,108 @@ internal fun SettingsUiRegistryBuilder.registerPlaybackSettings(host: SharedSett
         }
         group("sound", stringResource(Res.string.settings_sound)) {
             switch(
+                id = "audiophileAutopilotEnabled",
+                title = stringResource(Res.string.ultra_autopilot_title),
+                checked = settings.audiophileAutopilotEnabled,
+                description = stringResource(Res.string.ultra_autopilot_summary),
+            ) { enabled ->
+                if (enabled) {
+                    AudiophileAutopilot.activateUltraAudio()
+                } else {
+                    AudiophileAutopilot.skipUltraAudio()
+                }
+                host.onSettingChanged(SettingsChangeEffect.AUDIO, null)
+            }
+            choice(
+                id = "ultraSoundProfile",
+                title = stringResource(Res.string.ultra_sound_profile),
+                valueLabel = soundProfileChoices.first { it.id == selectedSoundProfileId }.label,
+                choices = soundProfileChoices,
+                selectedChoiceId = selectedSoundProfileId,
+            ) { choiceId ->
+                settings.crystalClarityOverride = AudiophileAutopilot.CRYSTAL_OVERRIDE_AUTO
+                when (choiceId) {
+                    "AUTO" -> {
+                        settings.equalizerEnabled = false
+                        AudiophileAutopilot.enableAuto()
+                    }
+
+                    "CONCERT_HALL" -> {
+                        settings.equalizerEnabled = false
+                        settings.audiophileAutopilotEnabled = false
+                        settings.pureDirectMode = false
+                        settings.studioDspEnabled = true
+                        settings.studioDspPreset = StudioDspPreset.CONCERT_HALL
+                        AudiophileAutopilot.refresh()
+                    }
+
+                    "CLARITY" -> {
+                        settings.equalizerEnabled = false
+                        settings.audiophileAutopilotEnabled = false
+                        settings.pureDirectMode = false
+                        settings.studioDspEnabled = true
+                        settings.studioDspPreset = StudioDspPreset.STUDIO_VOCAL_CLARITY
+                        AudiophileAutopilot.refresh()
+                    }
+
+                    "BASS" -> {
+                        settings.equalizerEnabled = false
+                        settings.audiophileAutopilotEnabled = false
+                        settings.pureDirectMode = false
+                        settings.studioDspEnabled = true
+                        settings.studioDspPreset = StudioDspPreset.DEEP_SUB_BASS
+                        AudiophileAutopilot.refresh()
+                    }
+
+                    "FLAT" -> {
+                        settings.equalizerEnabled = false
+                        settings.audiophileAutopilotEnabled = false
+                        settings.pureDirectMode = true
+                        settings.studioDspEnabled = false
+                        settings.studioDspPreset = StudioDspPreset.REFERENCE_FLAT
+                        AudiophileAutopilot.refresh()
+                    }
+                }
+                host.onSettingChanged(SettingsChangeEffect.AUDIO, null)
+            }
+            if (settings.devtoolsUnlocked) {
+                switch(
+                    id = "pureDirectMode",
+                    title = stringResource(Res.string.pure_direct_mode),
+                    checked = settings.pureDirectMode,
+                    enabled = !settings.audiophileAutopilotEnabled,
+                    description = stringResource(Res.string.pure_direct_mode_summary),
+                ) {
+                    settings.pureDirectMode = it
+                    host.onSettingChanged(SettingsChangeEffect.AUDIO, null)
+                }
+                switch(
+                    id = "studioDspEnabled",
+                    title = stringResource(Res.string.studio_dsp_title),
+                    checked = settings.studioDspEnabled,
+                    enabled = !settings.audiophileAutopilotEnabled && !settings.pureDirectMode,
+                    description = stringResource(Res.string.studio_dsp_summary),
+                ) {
+                    settings.studioDspEnabled = it
+                    host.onSettingChanged(SettingsChangeEffect.AUDIO, null)
+                }
+                choice(
+                    id = "studioDspPreset",
+                    title = stringResource(Res.string.studio_dsp_preset),
+                    valueLabel = studioDspPresetChoices.first { it.id == settings.studioDspPreset.name }.label,
+                    choices = studioDspPresetChoices,
+                    selectedChoiceId = settings.studioDspPreset.name,
+                    enabled = !settings.audiophileAutopilotEnabled && !settings.pureDirectMode && settings.studioDspEnabled,
+                ) {
+                    settings.studioDspPreset = StudioDspPreset.valueOf(it)
+                    host.onSettingChanged(SettingsChangeEffect.AUDIO, null)
+                }
+            }
+            switch(
                 "audioNormalization",
                 stringResource(Res.string.audio_normalization),
                 checked = settings.audioNormalization,
+                enabled = !settings.audiophileAutopilotEnabled && !settings.pureDirectMode,
                 description = stringResource(Res.string.settings_normalization_summary),
             ) {
                 settings.audioNormalization = it
