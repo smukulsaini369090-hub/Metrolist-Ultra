@@ -1,43 +1,50 @@
 <div align="center">
   <img src="fastlane/metadata/android/en-US/images/icon.png" alt="Metrolist Ultra app icon" width="140" height="140" />
   <h1>Metrolist Ultra (v3.2)</h1>
-  <p><strong>Zero-configuration, 32-bit float adaptive audio fork of <a href="https://github.com/MetrolistGroup/Metrolist">Metrolist</a> for Android (GPL-3.0).</strong></p>
+  <p><strong>A smarter, clearer-sounding version of <a href="https://github.com/MetrolistGroup/Metrolist">Metrolist</a> for Android — made by Mukul Saini.</strong></p>
   <p>
     <a href="https://github.com/smukulsaini369090-hub/Metrolist-Ultra/releases/tag/v3.2-ultra"><img src="https://img.shields.io/badge/Release-v3.2--ultra-2ea043?style=for-the-badge" alt="Metrolist Ultra v3.2-ultra" /></a>
     <a href="https://github.com/smukulsaini369090-hub/Metrolist-Ultra/blob/main/LICENSE"><img src="https://img.shields.io/badge/License-GPL--3.0-blue?style=for-the-badge" alt="GPL-3.0 License" /></a>
-    <img src="https://img.shields.io/badge/ABI-arm64--v8a%20%7C%20armeabi--v7a%20%7C%20x86%20%7C%20x86__64-555?style=for-the-badge" alt="Universal 4-ABI" />
+    <img src="https://img.shields.io/badge/Install-Side--by--Side%20Safe-555?style=for-the-badge" alt="Side-by-Side Install" />
   </p>
 </div>
 
-> **Upstream attribution:** Metrolist Ultra builds on [MetrolistGroup/Metrolist](https://github.com/MetrolistGroup/Metrolist) (`v14.2.1` KMP) under GNU GPLv3. It installs side-by-side with official Metrolist using package ID `com.custom.metrolist.ultra`. No extra runtime permissions (such as `BLUETOOTH_CONNECT`) are requested; Bluetooth routes display honestly as `BT`.
+## Simple Guide: Before vs. After
 
-## What Metrolist Ultra v3.2 Adds
+Metrolist was already a great ad-free music app with a clean design. **Metrolist Ultra** keeps everything you love about it — and upgrades how your music **actually sounds** on every phone speaker, car stereo, soundbar, headphone, and USB audio adapter, automatically, without making you fiddle with confusing settings.
 
-- **End-to-end 32-bit float DSP chain (`SilenceSkippingSupport`):** `EqualizerAudioProcessor`, `NormalizationAudioProcessor`, `ConcertHallAudioProcessor`, `CrystalClarityAudioProcessor`, and `Bs2bCrossfeedAudioProcessor` process native `C.ENCODING_PCM_FLOAT` with `C.ENCODING_PCM_16BIT` fallback, lazy buffer allocation, zero heap allocations in `queueInput()`, and sample-accurate gapless EOS handling.
-- **Universal 6-route `AudiophileAutopilot`:** Automatically adapts across `CAR_AUTO`, `USB_DAC`, `HOME_AUDIO`, `BLUETOOTH`, `WIRED`, and `SPEAKER` with `DeviceSubTypeClassifier` (headphone tokens evaluated first to avoid misclassifying headphones as car/soundbar systems) and a reconnect-safe **LRU-32** per-device preference store (`deviceAudioMemoryJson`, no Room schema migrations).
-- **Hadamard FDN `ConcertHallAudioProcessor`:** Adaptive 8-channel (64-bit) / 4-channel (32-bit) unitary Hadamard feedback delay network with LR4 (`-24 dB/oct`) dry-bass crossover lock, 6 prime-ratio early reflections, air damping, `-0.3 dBFS` soft-clip ceiling, and clickless bypass. Automatically bypassed on `HOME_AUDIO`, `USB_DAC` Pure Direct, and podcasts.
-- **Song-adaptive `CrystalClarityAudioProcessor` (1-tap player button):** 5-stage Mid/Side vocal focus, sub-sonic headroom HPF, low-mid mud scrubber, `6.8 kHz` dynamic split-band de-esser, `1.5s` RMS adaptive drive/mud trim (frozen below `-55 dBFS`), and `70 Hz` speaker excursion guard. Prioritized by default on `CAR_AUTO`, `HOME_AUDIO`, high-confidence BT Car, and high-confidence BT Soundbar routes.
-- **Headphone-only Mid/Side `Bs2bCrossfeedAudioProcessor`:** Enabled strictly on `BT_HEADPHONES` and `WIRED_HEADPHONES` for dry/Crystal profiles, and bypassed on speakers, car, soundbar, Pure Direct, podcasts, and whenever Concert Hall is active.
-- **Hardware resilience & USB DAC protection:** `StudioDspManager` wraps `DynamicsProcessing` calls against OEM HAL failures, raises its emergency limiter to `-0.1 dBFS` when Concert Hall runs, gates Android 14+ `MIXER_BEHAVIOR_BIT_PERFECT` on `Pure Direct && USB_DAC && speed == 1f && pitch == 1f`, and triggers immediate auto-pause on USB DAC disconnect (unless the built-in speaker was explicitly selected).
-- **Audio offload gating & stream selection:** `AudioOffloadEligibility` blocks compressed offload whenever EQ, normalization boost, Concert Hall, Crystal Clarity, or BS2B is active. `AudioStreamQualitySelector` breaks concurrent `direct` vs `sabr` ties in favor of non-DRM `Opus 774` / `AAC 141` -> `Opus 251` -> `AAC 140`.
-- **Optional lossless waterfall (zero bundled mirrors):** `LosslessAudioResolver`, `MirrorRegistrySyncer`, `MirrorHealthEngine`, `IsrcResolver` (bounded 512-entry cache, 1 req/s MusicBrainz rate limit), and `FlacTagWriter` run silently when a user/builder supplies `LOSSLESS_REGISTRY_URL` in Gradle/`local.properties` (defaults to empty string `""`).
-- **Compact telemetry UI:** `PlayerTelemetryPill` switches to compact format (`OPUS • 143k` / `FLAC • 24b/96k`) on narrow widths (`< 340.dp`) so the codec pill, route/profile pill, and 1-tap `Crystal` toggle remain unclipped. Manual mirror diagnostics remain hidden behind `devtoolsUnlocked`.
+| What You Notice | Before (Original Metrolist) | After (Metrolist Ultra v3.2) |
+| :--- | :--- | :--- |
+| **Setup** | You had to tweak sound settings yourself for different speakers or cars. | **Works on its own.** One tap turns on smart sound tuning for every song and device. |
+| **Car & Soundbar Sound** | Bass could sound boomy or muddy, and vocals could get buried behind music. | **Clear voices & tight bass.** Car stereos, Android Auto, and soundbars automatically get crisp, punchy sound with zero mud. |
+| **One-Tap Vocal Clarity** | No quick clarity button on the player screen. | **One `Crystal` button** right on the Now Playing screen makes singers and lyrics pop instantly on any speaker or earbud. |
+| **Concert Hall Mode** | Not included. | **Built-in Concert Hall** adds spacious auditorium depth while keeping bass tight and lyrics sharp. Automatically turns off on TVs/soundbars so sound never echoes twice. |
+| **Quiet vs. Loud Songs** | Old or quiet songs sounded too soft, while loud songs could sound harsh at high volume. | **Balanced automatically.** Smoothly lifts quiet songs and calms harsh/loud parts with zero sudden volume jumps. |
+| **Phone Speaker Protection** | Cranking volume to 90–100% could make small phone speakers crackle. | **Clean at high volume.** Automatically protects small phone speakers from distortion and rattling. |
+| **Headphones & Earbuds** | Standard left/right headphone sound can feel tiring during long listening. | **Relaxed, natural headphone feel.** Gently eases ear fatigue on verified headphones/TWS — and turns off automatically for speakers and cars. |
+| **Unplugging a USB Adapter** | Music could suddenly blast out of the phone speaker on some phones. | **Instant auto-pause** the moment you unplug a USB audio adapter / DAC. |
+| **Remembers Each Device** | Same flat settings every time you reconnected your car or earbuds. | **Remembers your favorite setting** separately for up to 32 devices (car, earbuds, speaker, soundbar). |
+| **Extra Permissions** | — | **Zero new permissions.** Never asks for extra Bluetooth access popups. |
+| **Installing Alongside Original** | Only one Metrolist app could be installed. | **Installs side-by-side** (`com.custom.metrolist.ultra`) so you can keep official Metrolist too. |
+| **App Credits** | Original Metrolist team credited. | **Mukul Saini** credited under *Metrolist Ultra* in **Settings → About**, with 100% of original Metrolist creator/team credits and GPL-3.0 license preserved. |
 
-## Verified v3.2 Release Metrics (`v3.2-ultra`, commit `c7de362`)
+### What Stayed the Same?
+- 100% free, open-source (GPL-3.0), no ads, no tracking, no paid keys, and no forced login.
+- All original Metrolist features (clean Material Design look, lyrics, recognition, casting, playlists, downloads) still work as before.
+- You can still manually fine-tune the 10-band equalizer anytime you want.
 
-| Check | Result |
-| :--- | :--- |
-| Targeted audio unit tests (11 classes) | `50/50` passed (`0` failures, `0` errors, `0` skipped) |
-| `lintVitalFossRelease` | `No issues found.` (`0` errors, `0` warnings) |
-| R8 minification & Compose resources | Passed (`0` missing-class warnings for `shared.audio` / DSP classes) |
-| Universal APK badging | `com.custom.metrolist.ultra` (`14.2.1`, `versionCode 158`, `arm64-v8a`, `armeabi-v7a`, `x86`, `x86_64`) |
-| Release APK size & SHA-256 | `15.73 MB` (`16,498,302` bytes) — `e47d1dec5818ad62644cb563179442f232fdec133dd5e1b731ea6a9f8bb473b5` |
-| Static invariants | KMP isolation clean, Room schemas untouched, `AndroidManifest.xml` unchanged, `strings.xml` unique (`3221` keys) |
-| Live Pixel 10a A→B→A (`audio_flinger`) | `AUDIO_FORMAT_PCM_FLOAT (0x5)`, `Flags: 0x000`, `0` underruns, `DynamicsProcessing` released on Crystal ON and re-attached on Crystal OFF (`FATAL=0`, `R8=0`, `LEAK=0`) |
+### Credits
+- **Metrolist Ultra:** [Mukul Saini](https://github.com/smukulsaini369090-hub)
+- **Original Metrolist Base App:** [Mo Agamy](https://github.com/mostafaalagamy) and the [MetrolistGroup/Metrolist](https://github.com/MetrolistGroup/Metrolist) contributors (`v14.2.1`, GNU GPLv3)
 
-> **Signing note:** The `v3.2-ultra` sideload APK attached to GitHub Releases is signed with a local Android Debug keystore (APK Signature Scheme v2). To build with your own production key, supply `KEYSTORE_PATH` and matching signing properties/environment variables.
+> **Sideload signing note:** The downloadable `v3.2-ultra` universal APK is signed with a local debug key for easy sideloading (works on `arm64-v8a`, `armeabi-v7a`, `x86`, and `x86_64`).
 
-## Build & Install from Source
+<details>
+<summary><strong>For Developers: Build Commands & Verified Technical Checks</strong></summary>
+
+- **Audio & DSP pipeline:** End-to-end 32-bit float (`C.ENCODING_PCM_FLOAT`) with 16-bit fallback across `EqualizerAudioProcessor`, `NormalizationAudioProcessor`, `ConcertHallAudioProcessor` (8ch/4ch unitary Hadamard FDN + LR4 dry-bass lock), `CrystalClarityAudioProcessor` (M/S vocal focus, `6.8 kHz` de-esser, `1.5s` RMS adaptation, `70 Hz` speaker excursion guard), and headphone-only Mid/Side `Bs2bCrossfeedAudioProcessor`.
+- **Route & stream safety:** `DeviceSubTypeClassifier`, LRU-32 `deviceAudioMemoryJson`, `AudioOffloadEligibility` gating, `StudioDspManager` OEM guards (`-0.1 dBFS` limiter coordination + API 34+ USB bit-perfect gate), immediate USB DAC detach pause, `AudioStreamQualitySelector` (`774`/`141` → `251` → `140`), and optional `LOSSLESS_REGISTRY_URL` (`""` by default, zero bundled mirrors).
+- **Verified checks:** `50/50` targeted audio unit tests passed, `lintVitalFossRelease` reported `No issues found.`, R8 `0` missing-class warnings, `15.73 MB` universal 4-ABI release APK (`SHA-256: e47d1dec5818ad62644cb563179442f232fdec133dd5e1b731ea6a9f8bb473b5`), and live Pixel 10a `audio_flinger` A→B→A check (`AUDIO_FORMAT_PCM_FLOAT 0x5`, `Flags: 0x000`, `0` underruns, `FATAL=0`, `R8=0`, `LEAK=0`).
 
 ```powershell
 # Optional in local.properties:
@@ -46,6 +53,8 @@
 .\gradlew.bat :androidApp:testFossDebugUnitTest :androidApp:assembleFossRelease --build-cache --parallel
 adb install -r androidApp\build\outputs\apk\foss\release\androidApp-foss-release.apk
 ```
+
+</details>
 
 ---
 

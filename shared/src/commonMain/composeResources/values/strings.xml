@@ -829,6 +829,8 @@
     <string name="credits_collaborators_section">Collaborators</string>
     <string name="credits_leads_section">Leads</string>
     <string name="credits_creator_section">Creator</string>
+    <string name="credits_ultra_section" translatable="false">Metrolist Ultra</string>
+    <string name="credits_ultra_creator">Creator of Metrolist Ultra</string>
     <!-- Translators: Label for community and info in the About screen. -->
     <!-- Translators: Label for buy mo a coffee; retained for translation compatibility but not currently referenced by app code. -->
 

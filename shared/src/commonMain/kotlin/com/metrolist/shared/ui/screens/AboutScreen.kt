@@ -238,6 +238,16 @@ fun AboutScreen(
             )
 
             CollaboratorsList(
+                contributors = listOf(AboutContributors.ultraLead),
+                text = text,
+                title = text.ultraSection,
+                avatarSize = 64.dp,
+                colorScheme = colorScheme,
+                onContributorClick = { selectedContributor = it },
+                onContributorLongClick = onContributorLongClick,
+            )
+
+            CollaboratorsList(
                 contributors = listOf(AboutContributors.lead),
                 text = text,
                 title = text.creatorSection,
@@ -460,6 +470,7 @@ private fun ContributorAvatar(
             url = contributor.avatarUrl,
             contentDescription = null,
             shape = shape,
+            error = rememberAvatarFallbackPainter(colorScheme.onSurfaceVariant),
             modifier = Modifier.fillMaxSize(),
         )
     }

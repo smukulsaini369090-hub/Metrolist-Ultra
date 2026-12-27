@@ -28,6 +28,10 @@ import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.painter.Painter
+import androidx.compose.ui.graphics.vector.RenderVectorGroup
+import androidx.compose.ui.graphics.vector.rememberVectorPainter
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import com.metrolist.shared.generated.resources.Res
@@ -49,6 +53,8 @@ import com.metrolist.shared.generated.resources.credits_license_name
 import com.metrolist.shared.generated.resources.credits_lyrics_ui_services
 import com.metrolist.shared.generated.resources.credits_macos_developer
 import com.metrolist.shared.generated.resources.credits_multiplatform_developer
+import com.metrolist.shared.generated.resources.credits_ultra_creator
+import com.metrolist.shared.generated.resources.credits_ultra_section
 import com.metrolist.shared.generated.resources.credits_wearos_designer
 import com.metrolist.shared.generated.resources.credits_windows_developer
 import com.metrolist.shared.generated.resources.discord_rpc_title
@@ -67,9 +73,11 @@ import org.jetbrains.compose.resources.stringResource as sharedStringResource
 fun rememberAboutScreenText(): AboutScreenText =
     AboutScreenText(
         title = sharedStringResource(Res.string.about),
+        ultraSection = sharedStringResource(Res.string.credits_ultra_section),
         creatorSection = sharedStringResource(Res.string.credits_creator_section),
         leadsSection = sharedStringResource(Res.string.credits_leads_section),
         collaborators = sharedStringResource(Res.string.credits_collaborators_section),
+        ultraCreatorRole = sharedStringResource(Res.string.credits_ultra_creator),
         creatorRole = sharedStringResource(Res.string.credits_creator),
         androidLeadRole = sharedStringResource(Res.string.credits_android_lead),
         desktopLeadRole = sharedStringResource(Res.string.credits_desktop_lead),
@@ -90,6 +98,7 @@ fun rememberAboutScreenText(): AboutScreenText =
     )
 
 enum class AboutContributorRole {
+    ULTRA_CREATOR,
     CREATOR,
     ANDROID_LEAD,
     DESKTOP_LEAD,
@@ -132,6 +141,15 @@ data class AboutContributor(
 }
 
 object AboutContributors {
+    val ultraLead: AboutContributor =
+        AboutContributor(
+            name = "Mukul Saini",
+            role = AboutContributorRole.ULTRA_CREATOR,
+            githubHandle = "smukulsaini369090-hub",
+            sponsorUrl = null,
+            avatarShape = AboutAvatarShape.COOKIE_9_SIDED,
+        )
+
     val lead: AboutContributor =
         AboutContributor(
             name = "Mo Agamy",
@@ -250,9 +268,11 @@ val aboutLicenseLink: AboutCommunityLink =
 
 data class AboutScreenText(
     val title: String,
+    val ultraSection: String,
     val creatorSection: String,
     val leadsSection: String,
     val collaborators: String,
+    val ultraCreatorRole: String,
     val creatorRole: String,
     val androidLeadRole: String,
     val desktopLeadRole: String,
@@ -273,6 +293,7 @@ data class AboutScreenText(
 ) {
     fun roleLabel(role: AboutContributorRole): String =
         when (role) {
+            AboutContributorRole.ULTRA_CREATOR -> ultraCreatorRole
             AboutContributorRole.CREATOR -> creatorRole
             AboutContributorRole.ANDROID_LEAD -> androidLeadRole
             AboutContributorRole.DESKTOP_LEAD -> desktopLeadRole
@@ -330,6 +351,7 @@ fun AuthorInfoSheet(
 ) {
     val roleLabel =
         when (contributor.role) {
+            AboutContributorRole.ULTRA_CREATOR -> sharedStringResource(Res.string.credits_ultra_creator)
             AboutContributorRole.CREATOR -> sharedStringResource(Res.string.credits_creator)
             AboutContributorRole.ANDROID_LEAD -> sharedStringResource(Res.string.credits_android_lead)
             AboutContributorRole.DESKTOP_LEAD -> sharedStringResource(Res.string.credits_desktop_lead)
@@ -363,6 +385,7 @@ fun AuthorInfoSheet(
                     modifier = Modifier.size(72.dp).clip(avatarShape),
                     contentDescription = contributor.name,
                     shape = avatarShape,
+                    error = rememberAvatarFallbackPainter(colorScheme.onSurfaceVariant),
                 )
                 Column(modifier = Modifier.weight(1f)) {
                     Text(
@@ -473,4 +496,19 @@ fun AuthorInfoSheet(
             }
         }
     }
+}
+
+@Composable
+internal fun rememberAvatarFallbackPainter(tint: Color): Painter {
+    val icon = MetrolistIcons.Outlined.Person
+    return rememberVectorPainter(
+        defaultWidth = icon.defaultWidth,
+        defaultHeight = icon.defaultHeight,
+        viewportWidth = icon.viewportWidth,
+        viewportHeight = icon.viewportHeight,
+        name = icon.name,
+        tintColor = tint,
+        autoMirror = icon.autoMirror,
+        content = { _, _ -> RenderVectorGroup(group = icon.root) },
+    )
 }
