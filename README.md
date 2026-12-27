@@ -1,3 +1,56 @@
+<div align="center">
+  <img src="fastlane/metadata/android/en-US/images/icon.png" alt="Metrolist Ultra app icon" width="140" height="140" />
+  <h1>Metrolist Ultra (v3.2)</h1>
+  <p><strong>Zero-configuration, 32-bit float adaptive audio fork of <a href="https://github.com/MetrolistGroup/Metrolist">Metrolist</a> for Android (GPL-3.0).</strong></p>
+  <p>
+    <a href="https://github.com/smukulsaini369090-hub/Metrolist-Ultra/releases/tag/v3.2-ultra"><img src="https://img.shields.io/badge/Release-v3.2--ultra-2ea043?style=for-the-badge" alt="Metrolist Ultra v3.2-ultra" /></a>
+    <a href="https://github.com/smukulsaini369090-hub/Metrolist-Ultra/blob/main/LICENSE"><img src="https://img.shields.io/badge/License-GPL--3.0-blue?style=for-the-badge" alt="GPL-3.0 License" /></a>
+    <img src="https://img.shields.io/badge/ABI-arm64--v8a%20%7C%20armeabi--v7a%20%7C%20x86%20%7C%20x86__64-555?style=for-the-badge" alt="Universal 4-ABI" />
+  </p>
+</div>
+
+> **Upstream attribution:** Metrolist Ultra builds on [MetrolistGroup/Metrolist](https://github.com/MetrolistGroup/Metrolist) (`v14.2.1` KMP) under GNU GPLv3. It installs side-by-side with official Metrolist using package ID `com.custom.metrolist.ultra`. No extra runtime permissions (such as `BLUETOOTH_CONNECT`) are requested; Bluetooth routes display honestly as `BT`.
+
+## What Metrolist Ultra v3.2 Adds
+
+- **End-to-end 32-bit float DSP chain (`SilenceSkippingSupport`):** `EqualizerAudioProcessor`, `NormalizationAudioProcessor`, `ConcertHallAudioProcessor`, `CrystalClarityAudioProcessor`, and `Bs2bCrossfeedAudioProcessor` process native `C.ENCODING_PCM_FLOAT` with `C.ENCODING_PCM_16BIT` fallback, lazy buffer allocation, zero heap allocations in `queueInput()`, and sample-accurate gapless EOS handling.
+- **Universal 6-route `AudiophileAutopilot`:** Automatically adapts across `CAR_AUTO`, `USB_DAC`, `HOME_AUDIO`, `BLUETOOTH`, `WIRED`, and `SPEAKER` with `DeviceSubTypeClassifier` (headphone tokens evaluated first to avoid misclassifying headphones as car/soundbar systems) and a reconnect-safe **LRU-32** per-device preference store (`deviceAudioMemoryJson`, no Room schema migrations).
+- **Hadamard FDN `ConcertHallAudioProcessor`:** Adaptive 8-channel (64-bit) / 4-channel (32-bit) unitary Hadamard feedback delay network with LR4 (`-24 dB/oct`) dry-bass crossover lock, 6 prime-ratio early reflections, air damping, `-0.3 dBFS` soft-clip ceiling, and clickless bypass. Automatically bypassed on `HOME_AUDIO`, `USB_DAC` Pure Direct, and podcasts.
+- **Song-adaptive `CrystalClarityAudioProcessor` (1-tap player button):** 5-stage Mid/Side vocal focus, sub-sonic headroom HPF, low-mid mud scrubber, `6.8 kHz` dynamic split-band de-esser, `1.5s` RMS adaptive drive/mud trim (frozen below `-55 dBFS`), and `70 Hz` speaker excursion guard. Prioritized by default on `CAR_AUTO`, `HOME_AUDIO`, high-confidence BT Car, and high-confidence BT Soundbar routes.
+- **Headphone-only Mid/Side `Bs2bCrossfeedAudioProcessor`:** Enabled strictly on `BT_HEADPHONES` and `WIRED_HEADPHONES` for dry/Crystal profiles, and bypassed on speakers, car, soundbar, Pure Direct, podcasts, and whenever Concert Hall is active.
+- **Hardware resilience & USB DAC protection:** `StudioDspManager` wraps `DynamicsProcessing` calls against OEM HAL failures, raises its emergency limiter to `-0.1 dBFS` when Concert Hall runs, gates Android 14+ `MIXER_BEHAVIOR_BIT_PERFECT` on `Pure Direct && USB_DAC && speed == 1f && pitch == 1f`, and triggers immediate auto-pause on USB DAC disconnect (unless the built-in speaker was explicitly selected).
+- **Audio offload gating & stream selection:** `AudioOffloadEligibility` blocks compressed offload whenever EQ, normalization boost, Concert Hall, Crystal Clarity, or BS2B is active. `AudioStreamQualitySelector` breaks concurrent `direct` vs `sabr` ties in favor of non-DRM `Opus 774` / `AAC 141` -> `Opus 251` -> `AAC 140`.
+- **Optional lossless waterfall (zero bundled mirrors):** `LosslessAudioResolver`, `MirrorRegistrySyncer`, `MirrorHealthEngine`, `IsrcResolver` (bounded 512-entry cache, 1 req/s MusicBrainz rate limit), and `FlacTagWriter` run silently when a user/builder supplies `LOSSLESS_REGISTRY_URL` in Gradle/`local.properties` (defaults to empty string `""`).
+- **Compact telemetry UI:** `PlayerTelemetryPill` switches to compact format (`OPUS • 143k` / `FLAC • 24b/96k`) on narrow widths (`< 340.dp`) so the codec pill, route/profile pill, and 1-tap `Crystal` toggle remain unclipped. Manual mirror diagnostics remain hidden behind `devtoolsUnlocked`.
+
+## Verified v3.2 Release Metrics (`v3.2-ultra`, commit `c7de362`)
+
+| Check | Result |
+| :--- | :--- |
+| Targeted audio unit tests (11 classes) | `50/50` passed (`0` failures, `0` errors, `0` skipped) |
+| `lintVitalFossRelease` | `No issues found.` (`0` errors, `0` warnings) |
+| R8 minification & Compose resources | Passed (`0` missing-class warnings for `shared.audio` / DSP classes) |
+| Universal APK badging | `com.custom.metrolist.ultra` (`14.2.1`, `versionCode 158`, `arm64-v8a`, `armeabi-v7a`, `x86`, `x86_64`) |
+| Release APK size & SHA-256 | `15.73 MB` (`16,498,302` bytes) — `e47d1dec5818ad62644cb563179442f232fdec133dd5e1b731ea6a9f8bb473b5` |
+| Static invariants | KMP isolation clean, Room schemas untouched, `AndroidManifest.xml` unchanged, `strings.xml` unique (`3221` keys) |
+| Live Pixel 10a A→B→A (`audio_flinger`) | `AUDIO_FORMAT_PCM_FLOAT (0x5)`, `Flags: 0x000`, `0` underruns, `DynamicsProcessing` released on Crystal ON and re-attached on Crystal OFF (`FATAL=0`, `R8=0`, `LEAK=0`) |
+
+> **Signing note:** The `v3.2-ultra` sideload APK attached to GitHub Releases is signed with a local Android Debug keystore (APK Signature Scheme v2). To build with your own production key, supply `KEYSTORE_PATH` and matching signing properties/environment variables.
+
+## Build & Install from Source
+
+```powershell
+# Optional in local.properties:
+# LOSSLESS_REGISTRY_URL=https://your-registry.example/mirrors.json
+
+.\gradlew.bat :androidApp:testFossDebugUnitTest :androidApp:assembleFossRelease --build-cache --parallel
+adb install -r androidApp\build\outputs\apk\foss\release\androidApp-foss-release.apk
+```
+
+---
+
+## Upstream Metrolist README
+
 <div style="display: flex; gap: 1rem;">
   <img src="fastlane/metadata/android/en-US/images/icon.png" alt="Metrolist app icon" width="200" height="200" />
   <div>
