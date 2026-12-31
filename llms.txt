@@ -1,0 +1,37 @@
+# Metrolist Ultra
+
+> Studio-grade audiophile evolution of Metrolist (`v14.2.1`) for Android (`v3.2-ultra`, GNU GPL-3.0) engineered by Mukul Saini (`com.custom.metrolist.ultra`). Upgrades playback end-to-end with a 32-bit float (`PCM_FLOAT`) DSP pipeline, route-aware Zero-Touch car/soundbar/headphone tuning, 1-tap `Crystal` vocal clarity, Hadamard FDN Concert Hall, headphone-only Mid/Side BS2B crossfeed, LRU-32 per-device memory, and instant USB DAC detach pause with side-by-side install compatibility.
+
+## Core Architecture & Logic
+- **End-to-End 32-Bit Float ExoPlayer DSP Chain:** `EqualizerAudioProcessor` (zero-delay 10-band RBJ biquad + preamp) -> `NormalizationAudioProcessor` (BS.1770 LUFS + `48-tap` windowed-sinc True Peak limiter) -> `ConcertHallAudioProcessor` (8ch/4ch unitary Hadamard FDN + LR4 crossover, auto-bypassed on TV/HDMI/soundbars) -> `CrystalClarityAudioProcessor` (M/S vocal uplift, `6.8 kHz` de-esser, `1.5s` adaptive RMS, `70 Hz` speaker excursion guard) -> `Bs2bCrossfeedAudioProcessor` (headphone-only Mid/Side fatigue reduction).
+- **Route Awareness & Device Memory (`com.metrolist.android.playback`):** `StudioDspManager` integrates Android's `DynamicsProcessing` (API 28+) and API 34+ USB DAC bit-perfect mixer negotiation under `Pure Direct`, while `AudioRouteMonitor` tracks LRU-32 `deviceAudioMemoryJson` profiles and immediately pauses playback on USB DAC detach to prevent loud speaker blasts.
+- **Stream Quality & Upstream Preservation:** `AudioStreamQualitySelector` prioritizes `774`/`141` -> `251` -> `140` streams; installs cleanly alongside upstream `MetrolistGroup/Metrolist` via `com.custom.metrolist.ultra` while preserving original GPL-3.0 attribution and Settings → About credits.
+
+## Key Files Index
+- [androidApp/build.gradle.kts](androidApp/build.gradle.kts): Android Gradle configuration (`applicationId = "com.custom.metrolist.ultra"`, `namespace = "com.metrolist.android"`, `foss` flavor release build).
+- [androidApp/src/main/kotlin/com/metrolist/android/playback/StudioDspManager.kt](androidApp/src/main/kotlin/com/metrolist/android/playback/StudioDspManager.kt): Native `DynamicsProcessing` controller (10-band Pre-EQ, 3-band MBC, `-0.1`/`-0.3`/`-0.6 dBFS` limiter + USB DAC bit-perfect negotiation).
+- [androidApp/src/main/kotlin/com/metrolist/android/playback/CrystalClarityAudioProcessor.kt](androidApp/src/main/kotlin/com/metrolist/android/playback/CrystalClarityAudioProcessor.kt): 32-bit float Mid/Side vocal focus processor with `6.8 kHz` de-esser, `1.5s` adaptive RMS tracker, and `70 Hz` speaker excursion guard.
+- [androidApp/src/main/kotlin/com/metrolist/android/playback/ConcertHallAudioProcessor.kt](androidApp/src/main/kotlin/com/metrolist/android/playback/ConcertHallAudioProcessor.kt): 8ch/4ch unitary Hadamard FDN Concert Hall spatial processor with Linkwitz-Riley dry bass lock.
+- [androidApp/src/main/kotlin/com/metrolist/android/playback/Bs2bCrossfeedAudioProcessor.kt](androidApp/src/main/kotlin/com/metrolist/android/playback/Bs2bCrossfeedAudioProcessor.kt): Verified-headphone Mid/Side Bauer stereophonic-to-binaural crossfeed processor.
+- [androidApp/src/main/kotlin/com/metrolist/android/playback/NormalizationAudioProcessor.kt](androidApp/src/main/kotlin/com/metrolist/android/playback/NormalizationAudioProcessor.kt): 32-bit float BS.1770 loudness & True Peak limiter stage.
+- [androidApp/src/main/kotlin/com/metrolist/android/playback/EqualizerAudioProcessor.kt](androidApp/src/main/kotlin/com/metrolist/android/playback/EqualizerAudioProcessor.kt): 10-band RBJ biquad parametric EQ processor.
+- [README.md](README.md): User-facing Before/After guide, verified Pixel 10a `audio_flinger` telemetry, and upstream credits.
+
+## Exact Setup & Execution Commands
+```powershell
+# Windows (PowerShell — build FOSS release APK & run unit tests)
+git clone https://github.com/smukulsaini369090-hub/Metrolist-Ultra.git
+Set-Location Metrolist-Ultra
+Set-Content -Path local.properties -Value "sdk.dir=C:\\Users\\$env:USERNAME\\AppData\\Local\\Android\\Sdk"
+.\gradlew.bat :androidApp:testFossDebugUnitTest :androidApp:assembleFossRelease --build-cache --parallel
+adb install -r androidApp\build\outputs\apk\foss\release\androidApp-foss-release.apk
+```
+
+```bash
+# Linux / macOS (Bash / Zsh)
+git clone https://github.com/smukulsaini369090-hub/Metrolist-Ultra.git
+cd Metrolist-Ultra
+echo "sdk.dir=$HOME/Android/Sdk" > local.properties   # macOS: $HOME/Library/Android/sdk
+chmod +x ./gradlew
+./gradlew :androidApp:testFossDebugUnitTest :androidApp:assembleFossRelease --build-cache --parallel
+```

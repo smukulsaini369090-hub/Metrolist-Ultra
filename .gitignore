@@ -68,6 +68,7 @@ Thumbs.db
 *.log
 *.har
 /*.txt
+!llms.txt
 !androidApp/src/main/baseline-prof.txt
 !opusDecoder/src/main/jni/CMakeLists.txt
 !opusDecoder/src/main/resources/META-INF/LICENSE-libopus.txt
